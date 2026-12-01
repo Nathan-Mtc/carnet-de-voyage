@@ -17329,7 +17329,7 @@ function ecoState() {
   // v214 : Portail des étoiles. Les anciens tickets sont convertis une fois pour toutes en pierres d'étoile.
   if (E.tickets > 0 && !E.inPull) { const v = E.tickets * ECO_STAR1; E.tickets = 0; E.convT = (E.convT || 0) + v; S.stones = (typeof S.stones === 'number' && isFinite(S.stones) ? S.stones : 0) + v; }
   if (!E.pity || typeof E.pity !== 'object') E.pity = {};
-  for (const b of ['perm', 'ev']) { const p = E.pity[b]; if (!p || typeof p !== 'object') E.pity[b] = { e: 0, l: 0, n: 0 }; else for (const k of ['e', 'l', 'n']) if (typeof p[k] !== 'number') p[k] = 0; }
+  for (const b of ['perm', 'ev', 'fam']) { const p = E.pity[b]; if (!p || typeof p !== 'object') E.pity[b] = { e: 0, l: 0, n: 0 }; else for (const k of ['e', 'l', 'n']) if (typeof p[k] !== 'number') p[k] = 0; }
   if (typeof E.lux !== 'number') E.lux = 0;
   if (!E.evs || typeof E.evs !== 'object') E.evs = {};
   if (!E.gifts || typeof E.gifts !== 'object') E.gifts = {};
@@ -17681,9 +17681,9 @@ const ECO_PITY_E = 10, ECO_PITY_L = 50, ECO_LUX = 300, ECO_EXCH = [20, 6], ECO_K
 const ECO_CAPS = [
   [['Bob à petites étoiles', 'v', 'tete', 0, 'chapeau', '#f6a6c1'], ['Chaussettes astrales', 'v', 'pieds', 0, 'chaussettes', '#a8d8f0'], ['Bandana constellation', 'v', 'cou', 0, 'foulard', '#f6d88a'], ['Figurine d’étoile', 'd', 'statue', 0, null, '#ec9c6f'], ['Petite plante de lune', 'd', 'plante', 0, null, '#9fd3ae'], ['Autocollants d’étoiles', 'd', 'herbier', 0, null, '#f4b7c4']],
   [['Casquette lune', 'v', 'tete', 1, 'casquette', '#9fb6e8'], ['Moufles bonbon', 'v', 'mains', 1, 'moufles', '#f4b7c4'], ['Sweat nébuleuse', 'v', 'haut', 1, 'sweat', '#c9b8ea'], ['Bocal de poussière d’étoile', 'd', 'bocal', 1, null, '#f6e08a'], ['Lanterne de lune', 'd', 'lanterne', 1, null, '#a9dcc8']],
-  [['Cape nuit étoilée', 'v', 'dos', 2, 'cape', '#7377be'], ['Bottes de comète', 'v', 'pieds', 2, 'bottes', '#f6a68a'], ['Carte du ciel en relief', 'd', 'mappemonde', 2, null, '#9fd1d8'], { recipe: 'cap_lampe' }, { recipe: 'cap_pull' }, { recipe: 'cap_gateau' }, { egg: 2 }],
-  [['Couronne de comètes', 'v', 'tete', 3, 'couronne', '#c9b8ea'], ['Jupe voie lactée', 'v', 'bas', 3, 'jupe', '#cdb8ee'], ['Portail des étoiles miniature', 'd', 'statue', 3, null, '#9a8ee0'], { egg: 3 }],
-  [['Cape du Portail', 'v', 'dos', 4, 'cape', '#f2c14e'], ['Couronne d’étoile filante', 'v', 'tete', 4, 'couronne', '#f2c14e'], { egg: 4 }],
+  [['Cape nuit étoilée', 'v', 'dos', 2, 'cape', '#7377be'], ['Bottes de comète', 'v', 'pieds', 2, 'bottes', '#f6a68a'], ['Carte du ciel en relief', 'd', 'mappemonde', 2, null, '#9fd1d8'], { recipe: 'cap_lampe' }, { recipe: 'cap_pull' }, { recipe: 'cap_gateau' }],
+  [['Couronne de comètes', 'v', 'tete', 3, 'couronne', '#c9b8ea'], ['Jupe voie lactée', 'v', 'bas', 3, 'jupe', '#cdb8ee'], ['Portail des étoiles miniature', 'd', 'statue', 3, null, '#9a8ee0']],
+  [['Cape du Portail', 'v', 'dos', 4, 'cape', '#f2c14e'], ['Couronne d’étoile filante', 'v', 'tete', 4, 'couronne', '#f2c14e']],
 ];
 const ECO_RECIPES = [
   { id: 'cap_lampe', kind: 'Décoration', out: ['Lampe constellation', 'd', 'lampe', 3, null, '#f6c2cf'], ing: [['cristal', 1], ['papier', 2]], coins: 10 },
@@ -17706,7 +17706,18 @@ function ecoRoll(bn) {
 }
 // espèces déjà dans la famille (le Portail ne fait jamais découvrir une nouvelle espèce : ça, c'est l'exploration)
 function ecoOwnedSp() { const o = new Set(); try { for (const k in CHARS) { const c = CHARS[k]; if (c && c.sp && SPECIES[c.sp]) o.add(c.sp); } } catch (e) {} const a = [...o]; return a.length ? a : ['panda', 'capy', 'axo'].filter(x => SPECIES[x]); }
+// v216 : Portail des familiers. Toutes les espèces, sauf celles des défis (familiers sauvages FA_SP).
+function ecoFamSp() { let wild = new Set(); try { wild = new Set(FA_SP.map(f => f.id)); } catch (e) {} return SP_IDS.filter(x => SPECIES[x] && !wild.has(x)); }
+const ECO_FAM_TX = ['Couleurs naturelles', 'Une couleur ou un motif original', 'Couleurs rares', 'Forme étoilée (pelage exclusif)', 'Brillant ✨ (doré et scintillant)'];
+function ecoFamGenes(sp, r) {
+  if (r >= 4) return ecoPalGenes(sp, 'capsule_or', 'etoiles', 'brillant', 'or');
+  if (r === 3) return ecoPalGenes(sp, 'capsule', 'coeurs', 'none', 'def');
+  let best = null;
+  for (let i = 0; i < 120; i++) { const g = rollGenes(sp, r * 1.6); const k = geneRarityOf(g, sp); if (k === r) return g; if (!best || Math.abs(k - r) < best[0]) best = [Math.abs(k - r), g]; }
+  return best ? best[1] : rollGenes(sp, 0);
+}
 function ecoPrizePool(bn, r, occ) {
+  if (bn === 'fam') return [{ fam: 1 }];
   let pool = ECO_CAPS[r].slice();
   if (bn === 'ev' && occ) {
     const E = occ.E;
@@ -17725,7 +17736,7 @@ function ecoGive(bn, r, opt = {}) {
   let pool = ecoPrizePool(bn, r, occ).filter(p => !(p && p.recipe && (ecoRecOwned(p.recipe) || !ECO_RIDS.has(p.recipe))));
   if (!pool.length) pool = ECO_CAPS[r].filter(p => Array.isArray(p));
   const p = pick(pool);
-  const from = bn === 'ev' && occ ? `Portail · ${occ.label}` : 'Portail des étoiles';
+  const from = bn === 'ev' && occ ? `Portail · ${occ.label}` : 'Portail des objets';
   const out = { r };
   if (Array.isArray(p)) {
     const it = makeItem(p, 0, from, [], { fixed: p[3] }); it.cap = 1;
@@ -17734,6 +17745,11 @@ function ecoGive(bn, r, opt = {}) {
   } else if (p.recipe) {
     const E = ecoState(); E.recipes.push(p.recipe); ecoSyncRecipes();
     const rc = ECO_RECIPES.find(x => x.id === p.recipe); out.rec = rc; out.it = { name: `Recette : ${rc.out[0]}`, cat: rc.out[1], sub: rc.out[2], rarity: r, look: rc.out[4], color: rc.out[5] };
+  } else if (p.fam) {
+    const sp = pick(ecoFamSp()), genes = ecoFamGenes(sp, r);
+    const e = ecoEgg(sp, genes, r, { how: 'machine', place: 'Portail des familiers' }); if (e && opt.paid) e.paid = opt.paid;
+    const nm = spName(sp).toLowerCase(), de = /^[aeiouyéèêh]/.test(nm) ? 'd’' : 'de ';
+    out.egg = { sp, genes }; out.it = { name: `${r >= 4 ? 'Œuf brillant' : r === 3 ? 'Œuf étoilé' : 'Œuf'} ${de}${nm}`, rarity: r };
   } else if (p.egg != null) {
     const sp = pick(ecoOwnedSp()), genes = r >= 3 ? ecoPalGenes(sp, r >= 4 ? 'capsule_or' : 'capsule', r >= 4 ? 'etoiles' : 'coeurs', r >= 4 ? 'brillant' : 'none', r >= 4 ? 'or' : 'def') : randomGenes(sp, 1.5);
     const e = ecoEgg(sp, genes, r >= 3 ? r : Math.max(2, typeof geneRarityOf === 'function' ? geneRarityOf(genes, sp) : 2), { how: 'machine', place: 'Portail des étoiles' });
@@ -18116,8 +18132,8 @@ function ecoRenderMachine(box) {
   const bn = ecoBanner, P = E.pity[bn], luxOK = E.lux !== dayNum();
   let h = `<div class="cm-wrap"><div class="cm-head"><div class="cm-mach">${ecoMachineSVG(false)}</div><div class="cm-side"><span class="eco-kick">Village · au bout du chemin</span><h2>Le Portail des étoiles</h2><p>Offrez des pierres d’étoile au portail… et voyez ce qu’il fait apparaître !</p><div class="cm-tk">${ecoTk(stonesN())}<span>pierre${stonesN() > 1 ? 's' : ''} d’étoile</span></div></div></div>`;
   // bannières
-  h += `<div class="cm-bans" role="tablist"><button role="tab" aria-selected="${bn === 'perm'}" data-eco-ban="perm"><b>Souvenirs du monde</b><small>Permanente</small></button>${occ ? `<button role="tab" aria-selected="${bn === 'ev'}" data-eco-ban="ev" style="--ec:${occ.E.color}">${ecoIconSVG(occ.E, 'sm')}<b>${esc(occ.label)}</b><small>jusqu’au ${ecoDate(occ.e)}</small></button>` : ''}</div>`;
-  h += bn === 'ev' && occ ? `<p class="cm-bdesc">Objets datés exclusifs « ${esc(occ.label)} », ${esc(occ.E.res[1])} et l’œuf <b>scintillant</b> (légendaire) de la variante ${esc(occ.E.egg.pal)}.</p>` : `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un cadeau</b> au hasard. La liste complète est juste en dessous.</p>`;
+  h += `<div class="cm-bans" role="tablist"><button role="tab" aria-selected="${bn === 'perm'}" data-eco-ban="perm"><b>🎁 Objets</b><small>Tenues, déco, recettes</small></button><button role="tab" aria-selected="${bn === 'fam'}" data-eco-ban="fam"><b>🥚 Familiers</b><small>Un œuf à chaque fois</small></button>${occ ? `<button role="tab" aria-selected="${bn === 'ev'}" data-eco-ban="ev" style="--ec:${occ.E.color}">${ecoIconSVG(occ.E, 'sm')}<b>${esc(occ.label)}</b><small>jusqu’au ${ecoDate(occ.e)}</small></button>` : ''}</div>`;
+  h += bn === 'ev' && occ ? `<p class="cm-bdesc">Objets datés exclusifs « ${esc(occ.label)} », ${esc(occ.E.res[1])} et l’œuf <b>scintillant</b> (légendaire) de la variante ${esc(occ.E.egg.pal)}.</p>` : bn === 'fam' ? `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un œuf</b>. L’espèce et ses couleurs sont tirées au hasard : tout est montré juste en dessous.</p>` : `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un objet</b> au hasard. La liste complète est juste en dessous.</p>`;
   // garanties
   const le = ECO_PITY_E - P.e, ll = ECO_PITY_L - P.l;
   h += `<div class="cm-pity"><div><span>Épique ou mieux garanti dans</span><b>${le} invocation${le > 1 ? 's' : ''}</b><i class="cm-bar"><i style="width:${(P.e / ECO_PITY_E * 100).toFixed(0)}%;background:${RARC[3]}"></i></i></div><div><span>Légendaire garanti dans</span><b>${ll} invocation${ll > 1 ? "s" : ""}</b><i class="cm-bar"><i style="width:${(P.l / ECO_PITY_L * 100).toFixed(0)}%;background:${RARC[4]}"></i></i></div></div>`;
@@ -18126,7 +18142,7 @@ function ecoRenderMachine(box) {
   h += `<div class="cm-lux"><span>${COIN}<span><b>Vœu du jour</b><small>Une invocation par jour contre ${ECO_LUX} pièces</small></span></span><button class="btn cream sm" data-eco-pull="lux" ${luxOK && S.coins >= ECO_LUX ? '' : 'disabled'}>${luxOK ? coins(ECO_LUX) : 'Demain'}</button></div>`;
   h += ecoShowcase(bn, occ);
   // probabilités
-  h += `<details class="cm-rates"><summary>Chances par rareté et garanties</summary><div class="cm-rt">${ECO_RATES.map((p, r) => `<span style="--rc:${RARC[r]}"><i></i>${RARITY[r]}<b>${String(p).replace('.', ',')} %</b></span>`).join('')}</div><p class="small">La 10ᵉ invocation sans objet épique donne forcément un épique ou un légendaire ; la 50ᵉ sans légendaire donne forcément un légendaire. Chaque bannière a ses compteurs. Aucun achat : les pierres d’étoile se gagnent en jouant, jamais avec de l’argent réel.</p></details>`;
+  if (bn !== 'fam') h += `<details class="cm-rates"><summary>Chances par rareté et garanties</summary><div class="cm-rt">${ECO_RATES.map((p, r) => `<span style="--rc:${RARC[r]}"><i></i>${RARITY[r]}<b>${String(p).replace('.', ',')} %</b></span>`).join('')}</div><p class="small">La 10ᵉ invocation sans objet épique donne forcément un épique ou un légendaire ; la 50ᵉ sans légendaire donne forcément un légendaire. Chaque bannière a ses compteurs. Aucun achat : les pierres d’étoile se gagnent en jouant, jamais avec de l’argent réel.</p></details>`;
   // contenu
   // échange du surplus
   const s0 = ecoSurplus(0), s1 = ecoSurplus(1), xl = ecoExLeft(), n0 = Math.min(xl, Math.floor(s0.length / ECO_EXCH[0])), n1 = Math.min(xl, Math.floor(s1.length / ECO_EXCH[1]));
@@ -18139,6 +18155,13 @@ function ecoRenderMachine(box) {
 }
 // v215 : vitrine claire de ce que l'on peut obtenir (rangée par sorte de cadeau, avec dessins et chances)
 function ecoShowcase(bn, occ) {
+  if (bn === 'fam') {
+    const sps = ecoFamSp(), own = new Set(ecoOwnedSp());
+    let h = `<section class="cm-sc"><h3 class="cm-h">Ce que vous pouvez obtenir</h3><div class="cm-sc-g"><div class="cm-sc-h"><b>Les espèces</b><span class="cm-sc-p">${sps.length} espèces</span></div><p>Chaque espèce a la même chance. Les familiers des défis ne sont pas ici : eux, on les trouve en voyageant.</p><div class="cm-sc-row cm-sc-sp">`;
+    h += sps.map(sp => `<div class="cm-sc-t"><span class="cm-sc-i cm-sc-pet">${(() => { try { return drawChar({ sp }, null, 'content', 'cmsp' + sp + uidGen()); } catch (e) { return ''; } })()}</span><span class="cm-sc-n">${esc(spName(sp))}</span>${own.has(sp) ? '<small style="color:var(--ink2)">déjà chez vous</small>' : '<small style="color:#6f5fc9">nouveau !</small>'}</div>`).join('');
+    h += `</div></div><div class="cm-sc-g"><div class="cm-sc-h"><b>Les couleurs</b></div><p>Plus c’est rare, plus le pelage est spécial.</p><div class="cm-sc-rar">${[4, 3, 2, 1, 0].map(r => `<div style="--rc:${RARC[r]}"><b>${RARITY[r]}</b><span>${ECO_FAM_TX[r]}</span><i>${String(ECO_RATES[r]).replace('.', ',')} %</i></div>`).join('')}</div></div></section>`;
+    return h;
+  }
   const G = { oeuf: [], tenue: [], deco: [], recette: [], autre: [] }, pct = { oeuf: 0, tenue: 0, deco: 0, recette: 0, autre: 0 };
   const own = ecoOwnedSp(), seen = new Set();
   for (let r = 4; r >= 0; r--) {
@@ -18195,7 +18218,7 @@ function ecoPullShow(res, bn) {
   if (!res || !res.length) return;
   if (res.length === 1) {
     const x = res[0];
-    showModal(`<div class="cp-stage" data-n="1"><span class="eco-kick">${bn === 'ev' && ecoActive() ? esc(ecoActive().label) : 'Portail des étoiles'}</span><div class="cp-mach">${ecoMachineSVG(true)}</div><button class="cp-cap r${x.r}" data-eco-open="0" style="--rc:${RARC[x.r]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[x.r])}</button><p class="cp-hint">Touchez l’étoile pour l’ouvrir !</p><div class="cp-out" hidden></div><div class="cp-acts" hidden><button class="btn cream" data-closemodal="1">Ranger</button>${stonesN() >= ECO_STAR1 ? `<button class="btn green" data-eco-again="${bn}">Encore ! <small>${ECO_TICKET}${ECO_STAR1}</small></button>` : ''}</div></div>`);
+    showModal(`<div class="cp-stage" data-n="1"><span class="eco-kick">${bn === 'ev' && ecoActive() ? esc(ecoActive().label) : bn === 'fam' ? 'Portail des familiers' : 'Portail des objets'}</span><div class="cp-mach">${ecoMachineSVG(true)}</div><button class="cp-cap r${x.r}" data-eco-open="0" style="--rc:${RARC[x.r]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[x.r])}</button><p class="cp-hint">Touchez l’étoile pour l’ouvrir !</p><div class="cp-out" hidden></div><div class="cp-acts" hidden><button class="btn cream" data-closemodal="1">Ranger</button>${stonesN() >= ECO_STAR1 ? `<button class="btn green" data-eco-again="${bn}">Encore ! <small>${ECO_TICKET}${ECO_STAR1}</small></button>` : ''}</div></div>`);
   } else {
     showModal(`<div class="cp-stage multi"><span class="eco-kick">${res.length} étoiles</span><div class="cp-row">${res.map((x, i) => `<button class="cp-cap mini r${x.r}" data-eco-open="${i}" style="--rc:${RARC[x.r]};--d:${(i * 0.07).toFixed(2)}s">${ecoCapsuleSVG(ECO_CAPC[x.r])}</button>`).join('')}</div><p class="cp-hint">Touchez une étoile, ou ouvrez tout d’un coup.</p><button class="btn gold" data-eco-openall="1">Tout ouvrir</button><div class="haul cp-grid" hidden></div><div class="cp-acts" hidden><button class="btn green big wide" data-closemodal="1">Tout ranger</button></div></div>`);
   }
@@ -18224,7 +18247,7 @@ function ecoOpenCap(btn, i) {
 }
 function ecoDoPull(arg) {
   if (!ecoOn()) return;
-  const bn = ecoBanner === 'ev' && ecoActive() ? 'ev' : 'perm';
+  const bn = ecoBanner === 'ev' && ecoActive() ? 'ev' : ecoBanner === 'fam' ? 'fam' : 'perm';
   const res = arg === 'lux' ? ecoPull(bn, 1, 'lux') : ecoPull(bn, Math.max(1, +arg || 1), 'ticket');
   if (!res) { toast(arg === 'lux' ? (ecoState().lux === dayNum() ? 'La pièce dorée, c’est une fois par jour. À demain !' : `Il faut ${ECO_LUX} pièces.`) : `Il faut ${ecoPullCost(Math.max(1, +arg || 1))} pierres d’étoile. On en gagne avec les défis, le carnet de région, les commandes difficiles…`); return; }
   renderTop(); if (tab === 'village') renderPanel();
@@ -18428,6 +18451,11 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .cm-sc-i svg{width:100%;height:100%}
 .cm-sc-n{font-size:11px;font-weight:700;line-height:1.15}
 .cm-sc-t small{font-size:10px;font-weight:800;color:var(--rc)}
+.cm-sc-pet{border-color:var(--line);padding:2px;width:60px;height:60px}
+.cm-sc-rar{display:flex;flex-direction:column;gap:4px}
+.cm-sc-rar div{display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:6px;padding:5px 8px;border-radius:10px;background:#faf6ee;border-left:5px solid var(--rc);font-size:12.5px}
+.cm-sc-rar b{color:var(--rc);font-size:12.5px}
+.cm-sc-rar i{font-style:normal;font-weight:800}
 .cm-pity{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cm-pity>div{background:#fff;border:2px solid var(--line);border-radius:12px;padding:5px 9px;display:flex;flex-direction:column;gap:1px}
 .cm-pity span{font-size:11.5px;color:var(--muted);line-height:1.2}.cm-pity b{font:800 16px var(--display)}
