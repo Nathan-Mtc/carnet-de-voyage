@@ -35,6 +35,8 @@ function ptfxDoneCheck(ov) {
   ov.classList.add('done'); ov.querySelector('.ptfx-end').hidden = false;
   if (ov.classList.contains('multi') && ecoLast.some(y => y.dup && y.dup.mode === 'awk')) ov.querySelector('.ptfx-end').insertAdjacentHTML('beforebegin', '<p class="ptfx-tip">⬆ = éveil de l’espèce · touchez-le pour prendre des 🏅 à la place</p>');
   const ag = ov.querySelector('[data-ptfx-again]'); if (ag && stonesN() < ecoPullCost(ptfxN)) ag.hidden = true;
+  // objets en trop ? on propose de les recycler en pierres, sans quitter l'écran
+  const rn = ecoRecycleN(); if (rn) ov.querySelector('.ptfx-end').insertAdjacentHTML('beforebegin', `<button class="ptfx-rec" data-ptfx-rec="1">♻️ Recycler vos objets en trop <b>+${rn * ECO_STAR1}</b> ${ECO_TICKET}</button>`);
   if (ecoLast.some(y => y.r >= 3) && typeof confetti === 'function') confetti(ecoLast.some(y => y.r >= 4));
 }
 // carte compacte du ×10 : un dessin, un nom court, la couleur de rareté. Doublon : on touche la pastille pour changer.
@@ -72,6 +74,7 @@ document.addEventListener('click', ev => {
   if (d.ecoDup !== undefined && el.classList.contains('pfm-chip')) { ev.stopPropagation(); const k = +d.ecoDup, x = ecoLast && ecoLast[k], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); el.closest('.pfm').outerHTML = ptfxMini(x, k); } return; }
   if (d.ptfxSkip) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); if (ov && ov.classList.contains('p3')) { ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), k * 90)); } else ptfxSkip(); return; }
   if (d.ptfxAll) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), (ptfxRM() ? 0 : 160) * k)); return; }
+  if (d.ptfxRec) { ev.stopPropagation(); const n = ecoRecycleAll(); el.outerHTML = `<p class="ptfx-tip">${n ? `✓ +${n * ECO_STAR1} pierres d’étoile` : 'Rien à recycler'}</p>`; const ov = document.getElementById('ptFx'), ag = ov && ov.querySelector('[data-ptfx-again]'); if (ag) { ag.hidden = stonesN() < ecoPullCost(ptfxN); } return; }
   if (d.ptfxClose) { ev.stopPropagation(); ptfxClose(); return; }
   if (d.ptfxAgain) { ev.stopPropagation(); ptfxClose(); ecoBanner = ptfxBn; ecoDoPull(String(ptfxN)); return; }
 }, true);
@@ -128,6 +131,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .pfm b{font:700 10px/1.1 var(--display);color:#fff;text-align:center;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pfm-chip{position:absolute;top:-6px;right:-4px;font:800 10px var(--display);background:#ffe08a;color:#5b3d00;border:1.5px solid #5b3d00;border-radius:99px;padding:1px 5px;cursor:pointer}
 .pfm-chip.med{background:#fff6dc}.pfm-chip.egg{background:#fff;border-color:var(--rc);padding:0 3px}
+.ptfx-rec{position:relative;z-index:2;margin-top:12px;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#bff0c8,#7fcf9f);color:#1d4a2a;border:2.5px solid #1d4a2a;border-radius:99px;padding:8px 16px;font:800 14px var(--display);cursor:pointer;box-shadow:0 4px 0 #1d4a2a;animation:pulse .9s ease-in-out infinite alternate}
+.ptfx-rec .stone{width:18px;height:18px}
 .ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
 .ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
 .ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
@@ -151,3 +156,11 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 `;
   document.head.appendChild(st);
 })();
+
+// le recyclage se fait depuis le Sac
+if (typeof renderBag === 'function') renderBag = (orig => function (box) {
+  const r = orig.apply(this, arguments);
+  try { if (ecoOn()) { const n = ecoRecycleN(); if (n) box.insertAdjacentHTML('afterbegin', `<button class="pt-recbar" data-eco-recy="1"><span>♻️</span><span><b>Recycler les objets en trop</b><small>+${n * ECO_STAR1} pierres d’étoile pour le Portail</small></span><i>›</i></button>`); } } catch (e) {}
+  return r;
+})(renderBag);
+(() => { const st = document.createElement('style'); st.textContent = `.pt-recbar{width:100%;display:flex;align-items:center;gap:10px;margin:0 0 10px;background:linear-gradient(90deg,#e4f7e8,#fff);border:2.5px solid #7fcf9f;border-radius:16px;padding:8px 12px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}.pt-recbar>span:first-child{font-size:26px}.pt-recbar span{display:flex;flex-direction:column;line-height:1.2}.pt-recbar b{font:800 15px var(--display)}.pt-recbar small{font-size:12px;color:var(--ink2)}.pt-recbar i{margin-left:auto;font-style:normal;font-size:22px;color:#4f9f78}`; document.head.appendChild(st); })();

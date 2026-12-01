@@ -18172,21 +18172,16 @@ function ecoRenderMachine(box) {
   }
   h += `<div class="pt-hero ${bn}"><div class="pt-rays"></div><div class="pt-tw">${tw}</div><div class="pt-gate">${ecoMachineSVG(false)}</div>${star}
   <div class="pt-top"><span class="pt-wal">${ECO_TICKET}<b>${stonesN()}</b></span>${bn === 'fam' || E.med ? `<button class="pt-wal pt-medb" data-eco-shop="1">🏅<b>${E.med}</b><small>Boutique</small></button>` : ''}</div>
-  <div class="pt-cap"><span class="pt-kick">${kick}</span><b>${title}</b><span class="pt-badge">${badge}</span></div>
-  <button class="pt-info" data-eco-info="1" aria-label="Tout ce qu’on peut gagner">?</button></div>`;
+  <div class="pt-cap"><span class="pt-kick">${kick}</span><b>${title}</b><span class="pt-badge">${badge}</span></div></div>`;
+  h += ecoStripHTML(bn, occ);
   // paliers des ×10 (une frise, pas de texte)
   h += `<div class="pt-steps" aria-label="Bonus des ×10">${SL.map((r, i) => `<span class="${i < done ? 'ok' : i === done ? 'next' : ''}" style="--rc:${RARC[r]}"><i>${i < done ? '✓' : r >= 3 ? '★' : '×10'}</i>${r >= 3 ? `<small>${RARITY[r]}</small>` : ''}</span>`).join('<em></em>')}</div>`;
   // gros boutons
   h += `<div class="pt-go"><button class="pt-btn one" data-eco-pull="1" ${ok1 ? '' : 'disabled'}><b>Invoquer</b><small>${ECO_TICKET} ${ECO_STAR1}</small></button><button class="pt-btn ten" data-eco-pull="10" ${ok10 ? '' : 'disabled'}><span class="pt-rib">Rare garanti</span><b>×10</b><small>${ECO_TICKET} ${ECO_STAR10}</small></button></div>`;
   if (!ok1) h += `<p class="pt-need">Plus assez de pierres d’étoile : on en gagne avec les défis et le carnet de région.</p>`;
   h += `<div class="pt-row"><button class="pt-lux" data-eco-pull="lux" ${luxOK && S.coins >= ECO_LUX ? '' : 'disabled'}>${COIN}<span><b>Vœu du jour</b><small>${luxOK ? `1 invocation · ${ECO_LUX} pièces` : 'Revenez demain'}</small></span></button><button class="pt-lux pt-allb" data-eco-info="1"><span class="pt-gift">🎁</span><span><b>Tout voir</b><small>ce qu’on peut gagner</small></span></button></div>`;
-  // échange du surplus
-  const s0 = ecoSurplus(0), s1 = ecoSurplus(1), xl = ecoExLeft(), n0 = Math.min(xl, Math.floor(s0.length / ECO_EXCH[0])), n1 = Math.min(xl, Math.floor(s1.length / ECO_EXCH[1]));
-  h += `<details class="cm-more"><summary>Gagner plus de pierres d’étoile</summary><h3 class="cm-h">Échanger le surplus contre des pierres <small class="tr-opt">${ecoExLeft()}/${ECO_EXDAY} aujourd’hui</small></h3><p class="small cm-ex">Vos doublons repartent dans le monde : on garde toujours les ${E.keep} plus récents de chaque objet commun (et 2 de chaque peu commun), ce qui est réservé à une commande, porté, acheté, daté ou unique.</p><div class="cm-exs">`;
-  h += `<div class="cm-exr"><span class="cm-exi" style="--rc:${RARC[0]}">${s0.length ? itemIcon(s0[0]) : ''}</span><div><b>${ECO_EXCH[0]} objets communs → ${ECO_STAR1} ⭐</b><span>${s0.length} en surplus${s0.length ? ` (${esc([...new Set(s0.map(x => x.name))].slice(0, 3).join(', '))}${new Set(s0.map(x => x.name)).size > 3 ? '…' : ''})` : ''}</span></div><div class="cm-exb"><button class="btn cream sm" data-eco-ex="0" ${n0 ? '' : 'disabled'}>Échanger</button>${n0 > 1 ? `<button class="btn gold sm" data-eco-ex="0a">Tout : ${n0}</button>` : ''}</div></div>`;
-  h += `<div class="cm-exr"><span class="cm-exi" style="--rc:${RARC[1]}">${s1.length ? itemIcon(s1[0]) : ''}</span><div><b>${ECO_EXCH[1]} objets peu communs → ${ECO_STAR1} ⭐</b><span>${s1.length} en surplus</span></div><div class="cm-exb"><button class="btn cream sm" data-eco-ex="1" ${n1 ? '' : 'disabled'}>Échanger</button>${n1 > 1 ? `<button class="btn gold sm" data-eco-ex="1a">Tout : ${n1}</button>` : ''}</div></div>`;
-  h += `<label class="cm-keep">Garder <select data-eco-keep="1">${[1, 2, 3, 5, 8].map(n => `<option value="${n}" ${n === E.keep ? 'selected' : ''}>${n}</option>`).join('')}</select> exemplaire(s) de chaque objet commun</label></div>`;
-  h += `<h3 class="cm-h">Gagner des pierres d’étoile</h3><ul class="cm-earn"><li><b>Défis et carnet de région</b><span>Tampons, pages, gardiens, défis réussis</span></li><li><b>Tournoi de style</b><span>10 à 50 chaque semaine</span></li><li><b>Cadeaux</b><span>Série de connexion, anniversaires, bienvenue</span></li><li><b>Commandes difficiles</b><span>3 objets, délai ou grosse commande : +10</span></li><li><b>Paliers de collection</b><span>+10 aux paliers 50 % et 100 %</span></li>${occ ? `<li><b>Boutique ${esc(occ.E.name)}</b><span>jusqu’à 30 pierres</span></li>` : ''}<li><b>Surplus</b><span>Échangez vos doublons ci-dessus</span></li></ul></details></div>`;
+  // v219 : gagner des pierres = 3 grosses vignettes qui emmènent au bon endroit
+  h += `<h3 class="pt-h">Gagner des pierres ${ECO_TICKET}</h3><div class="pt-earn"><button data-eco-earn="defis" style="--ec:#7fb0ea"><span>🏔️</span><b>Défis</b><small>les lieux à cadenas</small></button><button data-eco-earn="carnet" style="--ec:#b58ce8"><span>📖</span><b>Carnet</b><small>de région</small></button><button data-eco-earn="cmd" style="--ec:#f2c14e"><span>📦</span><b>Commandes</b><small>difficiles</small></button></div></div>`;
   box.innerHTML = h;
 }
 // v215 : vitrine claire de ce que l'on peut obtenir (rangée par sorte de cadeau, avec dessins et chances)
@@ -18218,6 +18213,59 @@ function ecoMedBuy(k) {
     toast(`${p[0]} : dans votre sac !`);
   }
   showModal(ecoShopHTML()); if (tab === 'village') renderPanel();
+}
+// v219 : recyclage des objets en trop (dans le Sac, et proposé après une invocation)
+function ecoRecycleHTML() {
+  const E = ecoState();
+  let h = `<div class="cm-recy"><span class="eco-kick">Sac</span><h2>♻️ Recycler</h2><p class="small">Vos objets en trop repartent dans le monde et deviennent des pierres d’étoile. On garde toujours les plus récents, et tout ce qui est porté, réservé ou unique.</p><div class="cm-exs">`;
+  const s0 = ecoSurplus(0), s1 = ecoSurplus(1), xl = ecoExLeft(), n0 = Math.min(xl, Math.floor(s0.length / ECO_EXCH[0])), n1 = Math.min(xl, Math.floor(s1.length / ECO_EXCH[1]));
+  h += `<div class="cm-exr"><span class="cm-exi" style="--rc:${RARC[0]}">${s0.length ? itemIcon(s0[0]) : ''}</span><div><b>${ECO_EXCH[0]} objets communs → ${ECO_STAR1} ⭐</b><span>${s0.length} en surplus${s0.length ? ` (${esc([...new Set(s0.map(x => x.name))].slice(0, 3).join(', '))}${new Set(s0.map(x => x.name)).size > 3 ? '…' : ''})` : ''}</span></div><div class="cm-exb"><button class="btn cream sm" data-eco-ex="0" ${n0 ? '' : 'disabled'}>Échanger</button>${n0 > 1 ? `<button class="btn gold sm" data-eco-ex="0a">Tout : ${n0}</button>` : ''}</div></div>`;
+  h += `<div class="cm-exr"><span class="cm-exi" style="--rc:${RARC[1]}">${s1.length ? itemIcon(s1[0]) : ''}</span><div><b>${ECO_EXCH[1]} objets peu communs → ${ECO_STAR1} ⭐</b><span>${s1.length} en surplus</span></div><div class="cm-exb"><button class="btn cream sm" data-eco-ex="1" ${n1 ? '' : 'disabled'}>Échanger</button>${n1 > 1 ? `<button class="btn gold sm" data-eco-ex="1a">Tout : ${n1}</button>` : ''}</div></div>`;
+  h += `<label class="cm-keep">Garder <select data-eco-keep="1">${[1, 2, 3, 5, 8].map(n => `<option value="${n}" ${n === E.keep ? 'selected' : ''}>${n}</option>`).join('')}</select> exemplaire(s) de chaque objet commun</label></div>`;
+  return h + `<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`;
+}
+function ecoRecycleN() { try { const xl = ecoExLeft(), a = Math.floor(ecoSurplus(0).length / ECO_EXCH[0]), b = Math.floor(ecoSurplus(1).length / ECO_EXCH[1]); return Math.min(xl, a + b); } catch (e) { return 0; } }
+function ecoRecycleAll() { const n = ecoExchange(0, true) + ecoExchange(1, true); if (n) { toast(`♻️ +${n * ECO_STAR1} pierres d’étoile !`); renderTop(); } return n; }
+let ecoTiles = [];
+function ecoStripHTML(bn, occ) {
+  const T = [], uid = uidGen();
+  if (bn === 'fam') {
+    const ft = ecoFeat(), own = ecoHaveSp(), L = ecoFamSp(), each = Math.round((1 - ECO_FEAT) / Math.max(1, L.length - 1) * 100);
+    T.push({ k: 'egg', r: 4, nm: 'Brillant', sub: 'n’importe quelle espèce, dorée et scintillante', pct: '1 %' });
+    T.push({ k: 'egg', r: 3, nm: 'Étoilé', sub: 'n’importe quelle espèce, pelage étoilé', pct: '5 %' });
+    for (const sp of [ft, ...L.filter(x => x !== ft)]) if (sp) T.push({ k: 'sp', sp, r: sp === ft ? 4 : 2, nm: spName(sp), feat: sp === ft, own: own.has(sp), pct: sp === ft ? '30 % des œufs' : `${each} % des œufs` });
+  } else {
+    for (let r = 4; r >= 0; r--) { const pool = ecoPrizePool(bn, r, occ); for (const p of pool) {
+      let it = null, nm = '';
+      if (Array.isArray(p)) it = { name: p[0], cat: p[1], sub: p[2], rarity: r, look: p[4], color: p[5] };
+      else if (p.recipe) { const rc = ECO_RECIPES.find(x => x.id === p.recipe); if (rc) it = { name: rc.out[0], cat: rc.out[1], sub: rc.out[2], rarity: r, look: rc.out[4], color: rc.out[5] }; nm = rc ? `Recette : ${rc.out[0]}` : ''; }
+      else if (p.evItem != null && occ) { const d = occ.E.items[p.evItem]; it = { name: d[0], cat: d[1], sub: d[2], rarity: r, look: d[4], color: d[5] }; }
+      else if (p.evEgg != null && occ) { T.push({ k: 'egg', r, nm: ecoPrizeLabel(p, occ), sub: 'œuf de l’événement', pct: '' }); continue; }
+      else continue;
+      T.push({ k: 'it', it, r, nm: nm || it.name, pct: `${String(Math.round(ECO_RATES[r] / pool.length * 10) / 10).replace('.', ',')} %` });
+    } }
+  }
+  ecoTiles = T;
+  const art = (t, i) => {
+    if (t.k === 'sp') { try { return drawChar({ sp: t.sp }, null, 'content', 'pts' + i + uid); } catch (e) { return ''; } }
+    if (t.k === 'egg') return ecoEggIcon(t.r);
+    try { return itemIcon(t.it); } catch (e) { return ''; }
+  };
+  const one = T.map((t, i) => `<button class="pt-tile${t.feat ? ' feat' : ''}" data-eco-tile="${i}" style="--rc:${RARC[t.r]}"><span>${art(t, i)}</span>${t.feat ? '<em>✦</em>' : t.k === 'sp' && !t.own ? '<em class="nw">new</em>' : ''}</button>`).join('');
+  return `<div class="pt-strip" aria-label="Ce qu’on peut gagner"><div class="pt-track" style="--dur:${Math.max(18, T.length * 2.4)}s">${one}${one}</div></div>`;
+}
+function ecoEggIcon(r) {
+  const col = r >= 4 ? ['#fff1c2', '#f2c14e'] : r >= 3 ? ['#e3dcff', '#8f86e6'] : ['#fff3e2', '#f3aec1'];
+  const st = r >= 3 ? `<path d="M30 30 l2 4.5 5 .6 -3.7 3.4 1 5 -4.3 -2.5 -4.3 2.5 1 -5 -3.7 -3.4 5 -.6z" fill="#fff"/><circle cx="58" cy="52" r="2.6" fill="#fff"/><circle cx="40" cy="66" r="2" fill="#fff"/>` : `<circle cx="34" cy="40" r="5" fill="${col[1]}"/><circle cx="56" cy="58" r="6" fill="${col[1]}"/>`;
+  return `<svg viewBox="0 0 90 100"><path d="M45 6 C66 6 80 40 80 62 C80 84 64 96 45 96 C26 96 10 84 10 62 C10 40 24 6 45 6Z" fill="${r >= 3 ? col[1] : col[0]}" stroke="#5b4636" stroke-width="4.5"/>${st}</svg>`;
+}
+function ecoTileShow(i) {
+  const t = ecoTiles[i]; if (!t) return;
+  let art = '', sub = '';
+  if (t.k === 'sp') { try { art = drawChar({ sp: t.sp }, null, 'rire', 'ptd' + uidGen()); } catch (e) {} sub = t.own ? `Déjà chez vous · éveil ${ecoStars(ecoAwk(t.sp))}` : 'Pas encore chez vous !'; }
+  else if (t.k === 'egg') { art = ecoEggIcon(t.r); sub = t.sub; }
+  else { try { art = itemIcon(t.it); } catch (e) {} sub = t.it.cat === 'v' ? 'Tenue pour vos compagnons' : t.it.cat === 'd' ? 'Décoration pour le foyer' : ''; if (/^Recette/.test(t.nm)) sub = 'Recette : vous le fabriquez à l’atelier'; }
+  showModal(`<div class="pt-detail" style="--rc:${RARC[t.r]}"><span class="pt-dart">${art}</span><b>${esc(t.nm)}</b>${t.k === 'sp' ? '' : `<span class="pt-drar">${RARITY[t.r]}</span>`}<p>${esc(sub)}</p>${t.pct ? `<span class="pt-dpct">${t.pct}</span>` : ''}<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`);
 }
 function ecoInfoHTML() {
   const bn = ecoBanner === 'ev' && ecoActive() ? 'ev' : ecoBanner === 'fam' ? 'fam' : 'perm', occ = ecoActive(), P = ecoState().pity[bn];
@@ -18446,14 +18494,17 @@ document.addEventListener('click', ev => {
   if (d.ecoMsp) { ecoMedSp = d.ecoMsp; showModal(ecoShopHTML()); return; }
   if (d.ecoMbuy) { ecoMedBuy(d.ecoMbuy); return; }
   if (d.ecoOpenall) { const st = el.closest('.cp-stage'); st.querySelectorAll('.cp-cap:not(.open)').forEach((b, i) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), reduceMotion() ? 0 : i * 160)); return; }
-  if (d.ecoEx) { const r = +d.ecoEx[0], n = ecoExchange(r, d.ecoEx.length > 1); if (n) { toast(`+${n * ECO_STAR1} pierres d’étoile ! Vos doublons repartent dans le monde.`); renderTop(); renderPanel(); } return; }
+  if (d.ecoEx) { const r = +d.ecoEx[0], n = ecoExchange(r, d.ecoEx.length > 1); if (n) { toast(`♻️ +${n * ECO_STAR1} pierres d’étoile !`); renderTop(); renderPanel(); if (document.querySelector('#modal .cm-recy')) showModal(ecoRecycleHTML()); } return; }
+  if (d.ecoRecy) { showModal(ecoRecycleHTML()); return; }
+  if (d.ecoEarn) { $('modal').hidden = true; if (d.ecoEarn === 'carnet') { if (typeof zrPage === 'function') zrPage(); return; } if (d.ecoEarn === 'cmd') { openSheet('comptoir'); return; } closeSheet(); toast('Les défis : les lieux avec un cadenas 🔒 sur la carte. Réussis, ils donnent des pierres d’étoile.'); return; }
+  if (d.ecoTile !== undefined) { ecoTileShow(+d.ecoTile); return; }
   if (d.ecoPresent) { ecoSelItem = ecoSelItem === d.ecoPresent ? null : d.ecoPresent; renderPanel(); return; }
   if (d.ecoReg) { if (ecoTourRegister(d.ecoReg, ecoSelItem)) { ecoSelItem = null; renderTop(); renderPanel(); toast(`${CHARS[d.ecoReg].name} est inscrit${compE(d.ecoReg)} ! Première manche : quand vous voulez.`); } return; }
   if (d.ecoPlay) { const rd = ecoTourPlay(); if (rd) { renderAll(); ecoDuelShow(rd); } return; }
 });
 document.addEventListener('change', ev => {
   const t = ev.target; if (!t || !t.dataset || !t.dataset.ecoKeep) return;
-  ecoState().keep = Math.max(1, Math.min(10, +t.value || 3)); save(); renderPanel();
+  ecoState().keep = Math.max(1, Math.min(10, +t.value || 3)); save(); renderPanel(); if (document.querySelector('#modal .cm-recy')) showModal(ecoRecycleHTML());
 });
 
 // ---------- mise en place ----------
@@ -18762,6 +18813,29 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .pt-lux svg{width:26px;height:26px;flex:0 0 26px}.pt-lux:disabled{opacity:.55}
 .pt-gift{font-size:22px;animation:ptFloat 2s ease-in-out infinite}
 .cm-info{display:flex;flex-direction:column;gap:8px;max-height:75vh;overflow:auto;text-align:left}
+.pt-strip{position:relative;overflow:hidden;margin:2px -4px 0;padding:6px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.pt-track{display:flex;gap:8px;width:max-content;animation:ptMarq var(--dur) linear infinite}
+.pt-strip:active .pt-track,.pt-strip:hover .pt-track{animation-play-state:paused}
+@keyframes ptMarq{to{transform:translateX(-50%)}}
+.pt-tile{position:relative;flex:0 0 auto;width:62px;height:62px;border-radius:16px;background:#fff;border:3px solid var(--rc);box-shadow:0 0 0 2px #fff,0 0 12px color-mix(in srgb,var(--rc) 60%,transparent);padding:5px;cursor:pointer}
+.pt-tile span{display:grid;place-items:center;width:100%;height:100%}.pt-tile svg{width:100%;height:100%}
+.pt-tile em{position:absolute;top:-7px;right:-6px;font-style:normal;font:800 10px var(--display);background:#f2c14e;color:#5b3d00;border:1.5px solid #5b3d00;border-radius:99px;padding:0 5px}
+.pt-tile em.nw{background:#6f5fc9;color:#fff;border-color:#3d2f8a}
+.pt-tile.feat{background:linear-gradient(#fff7dc,#fff)}
+.pt-h{margin:8px 0 0;font:800 17px var(--display);display:flex;align-items:center;gap:5px}.pt-h .stone{width:20px;height:20px}
+.pt-earn{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pt-earn button{display:flex;flex-direction:column;align-items:center;gap:1px;background:#fff;border:2.5px solid var(--ec);border-radius:16px;padding:8px 4px 7px;cursor:pointer;font:inherit;color:var(--ink);box-shadow:0 3px 0 var(--ec)}
+.pt-earn button:active{transform:translateY(3px);box-shadow:none}
+.pt-earn span{font-size:30px;line-height:1;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ec) 25%,#fff)}
+.pt-earn b{font:800 14px var(--display);margin-top:3px}.pt-earn small{font-size:10.5px;color:var(--ink2)}
+.pt-detail{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.pt-dart{width:150px;height:150px;border-radius:30px;border:4px solid var(--rc);box-shadow:0 0 24px var(--rc);display:grid;place-items:center;padding:12px;box-sizing:border-box;background:#fff}
+.pt-dart svg{width:100%;height:100%}
+.pt-detail b{font:800 22px var(--display);margin-top:6px}
+.pt-drar{font:800 13px var(--display);color:var(--rc);text-transform:uppercase;letter-spacing:.06em}
+.pt-detail p{margin:2px 0;color:var(--ink2);font-size:13.5px}
+.pt-dpct{font:800 13px var(--display);background:#efeaff;color:#6f5fc9;border-radius:99px;padding:3px 12px}
+.cm-recy{display:flex;flex-direction:column;gap:8px;text-align:left}.cm-recy h2{margin:0}
 @media (prefers-reduced-motion:reduce){.cp-cap,.cp-cap.mini{animation:none;opacity:1}.cp-cap .cp-svg,.cp-cap::after,.cp-cap::before{animation:none!important}.cm-svg.run .cm-crank,.cm-svg.run .cm-caps,.tr-side,.tr-verd,.tr-res,.tr-ok{animation:none}}
 `;
   document.head.appendChild(st);
@@ -46165,6 +46239,8 @@ function ptfxDoneCheck(ov) {
   ov.classList.add('done'); ov.querySelector('.ptfx-end').hidden = false;
   if (ov.classList.contains('multi') && ecoLast.some(y => y.dup && y.dup.mode === 'awk')) ov.querySelector('.ptfx-end').insertAdjacentHTML('beforebegin', '<p class="ptfx-tip">⬆ = éveil de l’espèce · touchez-le pour prendre des 🏅 à la place</p>');
   const ag = ov.querySelector('[data-ptfx-again]'); if (ag && stonesN() < ecoPullCost(ptfxN)) ag.hidden = true;
+  // objets en trop ? on propose de les recycler en pierres, sans quitter l'écran
+  const rn = ecoRecycleN(); if (rn) ov.querySelector('.ptfx-end').insertAdjacentHTML('beforebegin', `<button class="ptfx-rec" data-ptfx-rec="1">♻️ Recycler vos objets en trop <b>+${rn * ECO_STAR1}</b> ${ECO_TICKET}</button>`);
   if (ecoLast.some(y => y.r >= 3) && typeof confetti === 'function') confetti(ecoLast.some(y => y.r >= 4));
 }
 // carte compacte du ×10 : un dessin, un nom court, la couleur de rareté. Doublon : on touche la pastille pour changer.
@@ -46202,6 +46278,7 @@ document.addEventListener('click', ev => {
   if (d.ecoDup !== undefined && el.classList.contains('pfm-chip')) { ev.stopPropagation(); const k = +d.ecoDup, x = ecoLast && ecoLast[k], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); el.closest('.pfm').outerHTML = ptfxMini(x, k); } return; }
   if (d.ptfxSkip) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); if (ov && ov.classList.contains('p3')) { ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), k * 90)); } else ptfxSkip(); return; }
   if (d.ptfxAll) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), (ptfxRM() ? 0 : 160) * k)); return; }
+  if (d.ptfxRec) { ev.stopPropagation(); const n = ecoRecycleAll(); el.outerHTML = `<p class="ptfx-tip">${n ? `✓ +${n * ECO_STAR1} pierres d’étoile` : 'Rien à recycler'}</p>`; const ov = document.getElementById('ptFx'), ag = ov && ov.querySelector('[data-ptfx-again]'); if (ag) { ag.hidden = stonesN() < ecoPullCost(ptfxN); } return; }
   if (d.ptfxClose) { ev.stopPropagation(); ptfxClose(); return; }
   if (d.ptfxAgain) { ev.stopPropagation(); ptfxClose(); ecoBanner = ptfxBn; ecoDoPull(String(ptfxN)); return; }
 }, true);
@@ -46258,6 +46335,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .pfm b{font:700 10px/1.1 var(--display);color:#fff;text-align:center;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pfm-chip{position:absolute;top:-6px;right:-4px;font:800 10px var(--display);background:#ffe08a;color:#5b3d00;border:1.5px solid #5b3d00;border-radius:99px;padding:1px 5px;cursor:pointer}
 .pfm-chip.med{background:#fff6dc}.pfm-chip.egg{background:#fff;border-color:var(--rc);padding:0 3px}
+.ptfx-rec{position:relative;z-index:2;margin-top:12px;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#bff0c8,#7fcf9f);color:#1d4a2a;border:2.5px solid #1d4a2a;border-radius:99px;padding:8px 16px;font:800 14px var(--display);cursor:pointer;box-shadow:0 4px 0 #1d4a2a;animation:pulse .9s ease-in-out infinite alternate}
+.ptfx-rec .stone{width:18px;height:18px}
 .ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
 .ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
 .ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
@@ -46281,6 +46360,14 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 `;
   document.head.appendChild(st);
 })();
+
+// le recyclage se fait depuis le Sac
+if (typeof renderBag === 'function') renderBag = (orig => function (box) {
+  const r = orig.apply(this, arguments);
+  try { if (ecoOn()) { const n = ecoRecycleN(); if (n) box.insertAdjacentHTML('afterbegin', `<button class="pt-recbar" data-eco-recy="1"><span>♻️</span><span><b>Recycler les objets en trop</b><small>+${n * ECO_STAR1} pierres d’étoile pour le Portail</small></span><i>›</i></button>`); } } catch (e) {}
+  return r;
+})(renderBag);
+(() => { const st = document.createElement('style'); st.textContent = `.pt-recbar{width:100%;display:flex;align-items:center;gap:10px;margin:0 0 10px;background:linear-gradient(90deg,#e4f7e8,#fff);border:2.5px solid #7fcf9f;border-radius:16px;padding:8px 12px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}.pt-recbar>span:first-child{font-size:26px}.pt-recbar span{display:flex;flex-direction:column;line-height:1.2}.pt-recbar b{font:800 15px var(--display)}.pt-recbar small{font-size:12px;color:var(--ink2)}.pt-recbar i{margin-left:auto;font-style:normal;font-size:22px;color:#4f9f78}`; document.head.appendChild(st); })();
 
 })();
 </script>
