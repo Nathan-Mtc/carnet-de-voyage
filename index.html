@@ -17329,6 +17329,7 @@ function ecoState() {
   // v214 : Portail des étoiles. Les anciens tickets sont convertis une fois pour toutes en pierres d'étoile.
   if (E.tickets > 0 && !E.inPull) { const v = E.tickets * ECO_STAR1; E.tickets = 0; E.convT = (E.convT || 0) + v; S.stones = (typeof S.stones === 'number' && isFinite(S.stones) ? S.stones : 0) + v; }
   if (!E.pity || typeof E.pity !== 'object') E.pity = {};
+  if (!E.step || typeof E.step !== 'object') E.step = {}; if (!E.awk || typeof E.awk !== 'object') E.awk = {}; if (typeof E.med !== 'number' || !isFinite(E.med)) E.med = 0;
   for (const b of ['perm', 'ev', 'fam']) { const p = E.pity[b]; if (!p || typeof p !== 'object') E.pity[b] = { e: 0, l: 0, n: 0 }; else for (const k of ['e', 'l', 'n']) if (typeof p[k] !== 'number') p[k] = 0; }
   if (typeof E.lux !== 'number') E.lux = 0;
   if (!E.evs || typeof E.evs !== 'object') E.evs = {};
@@ -17709,6 +17710,13 @@ function ecoOwnedSp() { const o = new Set(); try { for (const k in CHARS) { cons
 // v216 : Portail des familiers. Toutes les espèces, sauf celles des défis (familiers sauvages FA_SP).
 function ecoFamSp() { let wild = new Set(); try { wild = new Set(FA_SP.map(f => f.id)); } catch (e) {} return SP_IDS.filter(x => SPECIES[x] && !wild.has(x)); }
 const ECO_FAM_TX = ['Couleurs naturelles', 'Une couleur ou un motif original', 'Couleurs rares', 'Forme étoilée (pelage exclusif)', 'Brillant ✨ (doré et scintillant)'];
+// v217 : vedette de la semaine (change chaque lundi), 30 % des œufs
+const ECO_FEAT = 0.3, ECO_AWK_MAX = 5, ECO_MED = [2, 3, 5];
+function ecoFeat() { const L = ecoFamSp(); return L.length ? L[Math.floor((dayNum() + 3) / 7) % L.length] : null; }
+const ecoFeatDays = () => 7 - ((dayNum() + 3) % 7);
+function ecoHaveSp() { const o = new Set(ecoOwnedSp()); try { (S.eggs || []).forEach(e => e && e.sp && o.add(e.sp)); } catch (e) {} try { for (const k in (S.comps || {})) { const c = S.comps[k]; if (c && c.sp) o.add(c.sp); } } catch (e) {} return o; }
+const ecoAwk = sp => (ecoState().awk[sp] || 0);
+const ecoStars = n => '★'.repeat(n) + '☆'.repeat(ECO_AWK_MAX - n);
 function ecoFamGenes(sp, r) {
   if (r >= 4) return ecoPalGenes(sp, 'capsule_or', 'etoiles', 'brillant', 'or');
   if (r === 3) return ecoPalGenes(sp, 'capsule', 'coeurs', 'none', 'def');
@@ -17746,7 +17754,16 @@ function ecoGive(bn, r, opt = {}) {
     const E = ecoState(); E.recipes.push(p.recipe); ecoSyncRecipes();
     const rc = ECO_RECIPES.find(x => x.id === p.recipe); out.rec = rc; out.it = { name: `Recette : ${rc.out[0]}`, cat: rc.out[1], sub: rc.out[2], rarity: r, look: rc.out[4], color: rc.out[5] };
   } else if (p.fam) {
-    const sp = pick(ecoFamSp()), genes = ecoFamGenes(sp, r);
+    const all = ecoFamSp(), ft = ecoFeat(), rest = all.filter(x => x !== ft);
+    const sp = ft && (Math.random() < ECO_FEAT || !rest.length) ? ft : pick(rest);
+    // doublon (espèce déjà chez vous, couleurs ordinaires) : il éveille l'espèce, ou se change en médailles
+    if (r <= 2 && ecoHaveSp().has(sp)) {
+      const E = ecoState(), med = ECO_MED[r], lv = E.awk[sp] || 0;
+      if (lv < ECO_AWK_MAX) { E.awk[sp] = lv + 1; out.dup = { sp, mode: 'awk', lv: lv + 1, med }; }
+      else { E.med += med; out.dup = { sp, mode: 'med', lv, med }; }
+      out.it = { name: spName(sp), rarity: r }; return out;
+    }
+    const genes = ecoFamGenes(sp, r);
     const e = ecoEgg(sp, genes, r, { how: 'machine', place: 'Portail des familiers' }); if (e && opt.paid) e.paid = opt.paid;
     const nm = spName(sp).toLowerCase(), de = /^[aeiouyéèêh]/.test(nm) ? 'd’' : 'de ';
     out.egg = { sp, genes }; out.it = { name: `${r >= 4 ? 'Œuf brillant' : r === 3 ? 'Œuf étoilé' : 'Œuf'} ${de}${nm}`, rarity: r };
@@ -17775,8 +17792,13 @@ function ecoPull(bn, n, pay) {
   if (bn === 'ev' && !ecoActive()) bn = 'perm';
   if (pay === 'lux') { if (E.lux === dayNum() || S.coins < ECO_LUX) return null; S.coins -= ECO_LUX; E.lux = dayNum(); E.st.lux++; n = 1; }
   else { const c = ecoPullCost(n); if (stonesN() < c) return null; S.stones -= c; renderTop(); }
-  const res = [];
-  for (let i = 0; i < n; i++) { const r = ecoRoll(bn); res.push(ecoGive(bn, r, pay === 'lux' ? { paid: ECO_LUX } : {})); }
+  const rs = []; for (let i = 0; i < n; i++) rs.push(ecoRoll(bn));
+  if (pay !== 'lux') for (let c = 0; c + 10 <= n; c += 10) {
+    const st = E.step[bn] = (E.step[bn] || 0) + 1, need = st >= 5 ? 4 : st === 3 ? 3 : 2, ch = rs.slice(c, c + 10);
+    if (Math.max(...ch) < need) { const j = c + ch.indexOf(Math.min(...ch)); rs[j] = need; const P = E.pity[bn]; if (need >= 3) P.e = 0; if (need >= 4) P.l = 0; }
+    if (st >= 5) E.step[bn] = 0;
+  }
+  const res = rs.map(r => { const x = ecoGive(bn, r, pay === 'lux' ? { paid: ECO_LUX } : {}); x.ann = r >= 3 && Math.random() < 0.25 ? r - 1 - (r === 4 && Math.random() < 0.5 ? 1 : 0) : r; return x; });
   E.st.pulls += n;
   S.stats.maxRar = Math.max(S.stats.maxRar || 0, ...res.map(x => x.r));
   save();
@@ -18130,13 +18152,14 @@ function ecoRenderMachine(box) {
   if (ecoBanner === 'ev' && !occ) ecoBanner = 'perm';
   E.seenS = stonesN();
   const bn = ecoBanner, P = E.pity[bn], luxOK = E.lux !== dayNum();
-  let h = `<div class="cm-wrap"><div class="cm-head"><div class="cm-mach">${ecoMachineSVG(false)}</div><div class="cm-side"><span class="eco-kick">Village · au bout du chemin</span><h2>Le Portail des étoiles</h2><p>Offrez des pierres d’étoile au portail… et voyez ce qu’il fait apparaître !</p><div class="cm-tk">${ecoTk(stonesN())}<span>pierre${stonesN() > 1 ? 's' : ''} d’étoile</span></div></div></div>`;
+  let h = `<div class="cm-wrap"><div class="cm-head"><div class="cm-mach">${ecoMachineSVG(false)}</div><div class="cm-side"><span class="eco-kick">Village · au bout du chemin</span><h2>Le Portail des étoiles</h2><p>Offrez des pierres d’étoile au portail… et voyez ce qu’il fait apparaître !</p><div class="cm-tk">${ecoTk(stonesN())}<span>pierre${stonesN() > 1 ? 's' : ''} d’étoile</span></div>${bn === 'fam' || E.med ? `<button class="cm-med" data-eco-shop="1"><span>🏅</span><b>${E.med}</b><small>médaille${E.med > 1 ? 's' : ''} · boutique</small></button>` : ''}</div></div>`;
   // bannières
   h += `<div class="cm-bans" role="tablist"><button role="tab" aria-selected="${bn === 'perm'}" data-eco-ban="perm"><b>🎁 Objets</b><small>Tenues, déco, recettes</small></button><button role="tab" aria-selected="${bn === 'fam'}" data-eco-ban="fam"><b>🥚 Familiers</b><small>Un œuf à chaque fois</small></button>${occ ? `<button role="tab" aria-selected="${bn === 'ev'}" data-eco-ban="ev" style="--ec:${occ.E.color}">${ecoIconSVG(occ.E, 'sm')}<b>${esc(occ.label)}</b><small>jusqu’au ${ecoDate(occ.e)}</small></button>` : ''}</div>`;
-  h += bn === 'ev' && occ ? `<p class="cm-bdesc">Objets datés exclusifs « ${esc(occ.label)} », ${esc(occ.E.res[1])} et l’œuf <b>scintillant</b> (légendaire) de la variante ${esc(occ.E.egg.pal)}.</p>` : bn === 'fam' ? `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un œuf</b>. L’espèce et ses couleurs sont tirées au hasard : tout est montré juste en dessous.</p>` : `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un objet</b> au hasard. La liste complète est juste en dessous.</p>`;
+  h += bn === 'ev' && occ ? `<p class="cm-bdesc">Objets datés exclusifs « ${esc(occ.label)} », ${esc(occ.E.res[1])} et l’œuf <b>scintillant</b> (légendaire) de la variante ${esc(occ.E.egg.pal)}.</p>` : bn === 'fam' ? `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un œuf</b> au hasard.</p>${ecoFeatHTML()}` : `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un objet</b> au hasard. La liste complète est juste en dessous.</p>`;
   // garanties
-  const le = ECO_PITY_E - P.e, ll = ECO_PITY_L - P.l;
-  h += `<div class="cm-pity"><div><span>Épique ou mieux garanti dans</span><b>${le} invocation${le > 1 ? 's' : ''}</b><i class="cm-bar"><i style="width:${(P.e / ECO_PITY_E * 100).toFixed(0)}%;background:${RARC[3]}"></i></i></div><div><span>Légendaire garanti dans</span><b>${ll} invocation${ll > 1 ? "s" : ""}</b><i class="cm-bar"><i style="width:${(P.l / ECO_PITY_L * 100).toFixed(0)}%;background:${RARC[4]}"></i></i></div></div>`;
+  const le = ECO_PITY_E - P.e, ll = ECO_PITY_L - P.l, done = E.step[bn] || 0;
+  const SL = [2, 2, 3, 2, 4];
+  h += `<div class="cm-steps"><div class="cm-steps-h"><b>Bonus des ×10</b><span>chaque ×10 : au moins un <em style="color:${RARC[2]}">Rare</em></span></div><ol>${SL.map((r, i) => `<li class="${i < done ? 'ok' : i === done ? 'next' : ''}" style="--rc:${RARC[r]}"><i>${i < done ? '✓' : r >= 3 ? '★' : i + 1}</i><span>${RARITY[r]}</span></li>`).join('')}</ol><p>Sans ×10 : Épique garanti dans <b>${le}</b>, Légendaire dans <b>${ll}</b> invocations.</p></div>`;
   // boutons
   h += `<div class="cm-go"><button class="btn green big" data-eco-pull="1" ${stonesN() >= ECO_STAR1 ? '' : 'disabled'}>Invoquer<small>${ECO_TICKET} ${ECO_STAR1}</small></button><button class="btn gold" data-eco-pull="10" ${stonesN() >= ECO_STAR10 ? '' : 'disabled'}>×10<small>${ECO_TICKET} ${ECO_STAR10}</small></button></div>`;
   h += `<div class="cm-lux"><span>${COIN}<span><b>Vœu du jour</b><small>Une invocation par jour contre ${ECO_LUX} pièces</small></span></span><button class="btn cream sm" data-eco-pull="lux" ${luxOK && S.coins >= ECO_LUX ? '' : 'disabled'}>${luxOK ? coins(ECO_LUX) : 'Demain'}</button></div>`;
@@ -18146,20 +18169,50 @@ function ecoRenderMachine(box) {
   // contenu
   // échange du surplus
   const s0 = ecoSurplus(0), s1 = ecoSurplus(1), xl = ecoExLeft(), n0 = Math.min(xl, Math.floor(s0.length / ECO_EXCH[0])), n1 = Math.min(xl, Math.floor(s1.length / ECO_EXCH[1]));
-  h += `<h3 class="cm-h">Échanger le surplus contre des pierres <small class="tr-opt">${ecoExLeft()}/${ECO_EXDAY} aujourd’hui</small></h3><p class="small cm-ex">Vos doublons repartent dans le monde : on garde toujours les ${E.keep} plus récents de chaque objet commun (et 2 de chaque peu commun), ce qui est réservé à une commande, porté, acheté, daté ou unique.</p><div class="cm-exs">`;
+  h += `<details class="cm-more"><summary>Gagner plus de pierres d’étoile</summary><h3 class="cm-h">Échanger le surplus contre des pierres <small class="tr-opt">${ecoExLeft()}/${ECO_EXDAY} aujourd’hui</small></h3><p class="small cm-ex">Vos doublons repartent dans le monde : on garde toujours les ${E.keep} plus récents de chaque objet commun (et 2 de chaque peu commun), ce qui est réservé à une commande, porté, acheté, daté ou unique.</p><div class="cm-exs">`;
   h += `<div class="cm-exr"><span class="cm-exi" style="--rc:${RARC[0]}">${s0.length ? itemIcon(s0[0]) : ''}</span><div><b>${ECO_EXCH[0]} objets communs → ${ECO_STAR1} ⭐</b><span>${s0.length} en surplus${s0.length ? ` (${esc([...new Set(s0.map(x => x.name))].slice(0, 3).join(', '))}${new Set(s0.map(x => x.name)).size > 3 ? '…' : ''})` : ''}</span></div><div class="cm-exb"><button class="btn cream sm" data-eco-ex="0" ${n0 ? '' : 'disabled'}>Échanger</button>${n0 > 1 ? `<button class="btn gold sm" data-eco-ex="0a">Tout : ${n0}</button>` : ''}</div></div>`;
   h += `<div class="cm-exr"><span class="cm-exi" style="--rc:${RARC[1]}">${s1.length ? itemIcon(s1[0]) : ''}</span><div><b>${ECO_EXCH[1]} objets peu communs → ${ECO_STAR1} ⭐</b><span>${s1.length} en surplus</span></div><div class="cm-exb"><button class="btn cream sm" data-eco-ex="1" ${n1 ? '' : 'disabled'}>Échanger</button>${n1 > 1 ? `<button class="btn gold sm" data-eco-ex="1a">Tout : ${n1}</button>` : ''}</div></div>`;
   h += `<label class="cm-keep">Garder <select data-eco-keep="1">${[1, 2, 3, 5, 8].map(n => `<option value="${n}" ${n === E.keep ? 'selected' : ''}>${n}</option>`).join('')}</select> exemplaire(s) de chaque objet commun</label></div>`;
-  h += `<h3 class="cm-h">Gagner des pierres d’étoile</h3><ul class="cm-earn"><li><b>Défis et carnet de région</b><span>Tampons, pages, gardiens, défis réussis</span></li><li><b>Tournoi de style</b><span>10 à 50 chaque semaine</span></li><li><b>Cadeaux</b><span>Série de connexion, anniversaires, bienvenue</span></li><li><b>Commandes difficiles</b><span>3 objets, délai ou grosse commande : +10</span></li><li><b>Paliers de collection</b><span>+10 aux paliers 50 % et 100 %</span></li>${occ ? `<li><b>Boutique ${esc(occ.E.name)}</b><span>jusqu’à 30 pierres</span></li>` : ''}<li><b>Surplus</b><span>Échangez vos doublons ci-dessus</span></li></ul></div>`;
+  h += `<h3 class="cm-h">Gagner des pierres d’étoile</h3><ul class="cm-earn"><li><b>Défis et carnet de région</b><span>Tampons, pages, gardiens, défis réussis</span></li><li><b>Tournoi de style</b><span>10 à 50 chaque semaine</span></li><li><b>Cadeaux</b><span>Série de connexion, anniversaires, bienvenue</span></li><li><b>Commandes difficiles</b><span>3 objets, délai ou grosse commande : +10</span></li><li><b>Paliers de collection</b><span>+10 aux paliers 50 % et 100 %</span></li>${occ ? `<li><b>Boutique ${esc(occ.E.name)}</b><span>jusqu’à 30 pierres</span></li>` : ''}<li><b>Surplus</b><span>Échangez vos doublons ci-dessus</span></li></ul></details></div>`;
   box.innerHTML = h;
 }
 // v215 : vitrine claire de ce que l'on peut obtenir (rangée par sorte de cadeau, avec dessins et chances)
+function ecoFeatHTML() {
+  const ft = ecoFeat(); if (!ft) return ''; const d = ecoFeatDays();
+  return `<div class="cm-feat"><span class="cm-feat-pet">${(() => { try { return drawChar({ sp: ft }, null, 'rire', 'cmft' + uidGen()); } catch (e) { return ''; } })()}</span><div><span class="cm-feat-k">✦ Vedette de la semaine</span><b>${esc(spName(ft))}</b><span><em>30 %</em> des œufs · encore ${d} jour${d > 1 ? 's' : ''}</span></div></div>`;
+}
+// boutique des médailles (doublons de familiers)
+let ecoMedSp = null;
+const ECO_MSHOP = { egg: 30, star: 100, it: 40 };
+function ecoShopHTML() {
+  const E = ecoState(), L = ecoFamSp(), sel = ecoMedSp && L.includes(ecoMedSp) ? ecoMedSp : null, its = ECO_CAPS[3].filter(Array.isArray);
+  let h = `<div class="cm-shop"><span class="eco-kick">Portail des familiers</span><h2>Boutique des médailles</h2><div class="cm-shop-n"><span>🏅</span><b>${E.med}</b><small>médaille${E.med > 1 ? 's' : ''}</small></div><p class="small">On gagne des médailles avec les doublons de familiers.</p>`;
+  h += `<h3 class="cm-h">Un œuf de l’espèce de votre choix</h3><div class="cm-sc-row">${L.map(sp => `<button class="cm-sc-t cm-msp${sel === sp ? ' on' : ''}" data-eco-msp="${sp}"><span class="cm-sc-i cm-sc-pet">${(() => { try { return drawChar({ sp }, null, 'content', 'cmms' + sp + uidGen()); } catch (e) { return ''; } })()}</span><span class="cm-sc-n">${esc(spName(sp))}</span></button>`).join('')}</div>`;
+  h += `<div class="cm-shop-b"><button class="btn green" data-eco-mbuy="egg" ${sel && E.med >= ECO_MSHOP.egg ? '' : 'disabled'}>Œuf${sel ? ` ${esc(spName(sel).toLowerCase())}` : ''}<small>🏅 ${ECO_MSHOP.egg}</small></button><button class="btn gold" data-eco-mbuy="star" ${sel && E.med >= ECO_MSHOP.star ? '' : 'disabled'}>Œuf étoilé<small>🏅 ${ECO_MSHOP.star}</small></button></div>${sel ? '' : '<p class="small cm-shop-tip">Touchez d’abord une espèce.</p>'}`;
+  h += `<h3 class="cm-h">Ou un objet épique</h3><div class="cm-sc-row">${its.map((p, j) => `<button class="cm-sc-t" data-eco-mbuy="it${j}" ${E.med >= ECO_MSHOP.it ? '' : 'disabled'}><span class="cm-sc-i" style="--rc:${RARC[3]}">${itemIcon({ name: p[0], cat: p[1], sub: p[2], rarity: 3, look: p[4], color: p[5] })}</span><span class="cm-sc-n">${esc(p[0])}</span><small style="color:var(--ink)">🏅 ${ECO_MSHOP.it}</small></button>`).join('')}</div>`;
+  return h + `<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`;
+}
+function ecoMedBuy(k) {
+  const E = ecoState();
+  if (k === 'egg' || k === 'star') {
+    const sp = ecoMedSp, c = ECO_MSHOP[k]; if (!sp || E.med < c) return;
+    E.med -= c; const r = k === 'star' ? 3 : 1, genes = ecoFamGenes(sp, r);
+    ecoEgg(sp, genes, r, { how: 'machine', place: 'Boutique des médailles' }); save();
+    toast(`${k === 'star' ? 'Œuf étoilé' : 'Œuf'} ${spName(sp).toLowerCase()} : il attend au refuge !`);
+  } else if (k.startsWith('it')) {
+    const p = ECO_CAPS[3].filter(Array.isArray)[+k.slice(2)]; if (!p || E.med < ECO_MSHOP.it) return;
+    E.med -= ECO_MSHOP.it; const it = makeItem(p, 0, 'Boutique des médailles', [], { fixed: 3 }); it.cap = 1; S.inv.push(it); S.dex[it.name] = true; save();
+    toast(`${p[0]} : dans votre sac !`);
+  }
+  showModal(ecoShopHTML()); if (tab === 'village') renderPanel();
+}
 function ecoShowcase(bn, occ) {
   if (bn === 'fam') {
     const sps = ecoFamSp(), own = new Set(ecoOwnedSp());
-    let h = `<section class="cm-sc"><h3 class="cm-h">Ce que vous pouvez obtenir</h3><div class="cm-sc-g"><div class="cm-sc-h"><b>Les espèces</b><span class="cm-sc-p">${sps.length} espèces</span></div><p>Chaque espèce a la même chance. Les familiers des défis ne sont pas ici : eux, on les trouve en voyageant.</p><div class="cm-sc-row cm-sc-sp">`;
-    h += sps.map(sp => `<div class="cm-sc-t"><span class="cm-sc-i cm-sc-pet">${(() => { try { return drawChar({ sp }, null, 'content', 'cmsp' + sp + uidGen()); } catch (e) { return ''; } })()}</span><span class="cm-sc-n">${esc(spName(sp))}</span>${own.has(sp) ? '<small style="color:var(--ink2)">déjà chez vous</small>' : '<small style="color:#6f5fc9">nouveau !</small>'}</div>`).join('');
-    h += `</div></div><div class="cm-sc-g"><div class="cm-sc-h"><b>Les couleurs</b></div><p>Plus c’est rare, plus le pelage est spécial.</p><div class="cm-sc-rar">${[4, 3, 2, 1, 0].map(r => `<div style="--rc:${RARC[r]}"><b>${RARITY[r]}</b><span>${ECO_FAM_TX[r]}</span><i>${String(ECO_RATES[r]).replace('.', ',')} %</i></div>`).join('')}</div></div></section>`;
+    let h = `<section class="cm-sc"><h3 class="cm-h">Ce que vous pouvez obtenir</h3><div class="cm-sc-g"><div class="cm-sc-h"><b>Les espèces</b><span class="cm-sc-p">${sps.length} espèces</span></div><p>Les familiers des défis ne sont pas ici : eux, on les trouve en voyageant.</p><div class="cm-sc-row cm-sc-sp">`;
+    const ft = ecoFeat();
+    h += sps.map(sp => `<div class="cm-sc-t${sp === ft ? ' feat' : ''}"><span class="cm-sc-i cm-sc-pet">${(() => { try { return drawChar({ sp }, null, 'content', 'cmsp' + sp + uidGen()); } catch (e) { return ''; } })()}</span><span class="cm-sc-n">${esc(spName(sp))}</span>${own.has(sp) ? `<small class="cm-awk" title="Éveil">${ecoStars(ecoAwk(sp))}</small>` : '<small style="color:#6f5fc9">nouveau !</small>'}</div>`).join('');
+    h += `</div></div><div class="cm-sc-g"><div class="cm-sc-h"><b>Les couleurs</b></div><p>Plus c’est rare, plus le pelage est spécial.</p><div class="cm-sc-rar">${[4, 3, 2, 1, 0].map(r => `<div style="--rc:${RARC[r]}"><b>${RARITY[r]}</b><span>${ECO_FAM_TX[r]}</span><i>${String(ECO_RATES[r]).replace('.', ',')} %</i></div>`).join('')}</div></div><div class="cm-sc-g"><div class="cm-sc-h"><b>Déjà chez vous ?</b></div><div class="cm-dupx"><div><b>⬆ Éveil</b><span>L’espèce gagne une étoile ★ (5 au plus) : <b>+5 %</b> de portée et de butin par étoile.</span></div><div><b>🏅 Médailles</b><span>Ou bien 2 à 5 médailles, pour choisir soi-même un œuf à la boutique.</span></div></div><p>Les œufs étoilés et brillants restent toujours des œufs : leurs couleurs sont uniques.</p></div></section>`;
     return h;
   }
   const G = { oeuf: [], tenue: [], deco: [], recette: [], autre: [] }, pct = { oeuf: 0, tenue: 0, deco: 0, recette: 0, autre: 0 };
@@ -18218,19 +18271,33 @@ function ecoPullShow(res, bn) {
   if (!res || !res.length) return;
   if (res.length === 1) {
     const x = res[0];
-    showModal(`<div class="cp-stage" data-n="1"><span class="eco-kick">${bn === 'ev' && ecoActive() ? esc(ecoActive().label) : bn === 'fam' ? 'Portail des familiers' : 'Portail des objets'}</span><div class="cp-mach">${ecoMachineSVG(true)}</div><button class="cp-cap r${x.r}" data-eco-open="0" style="--rc:${RARC[x.r]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[x.r])}</button><p class="cp-hint">Touchez l’étoile pour l’ouvrir !</p><div class="cp-out" hidden></div><div class="cp-acts" hidden><button class="btn cream" data-closemodal="1">Ranger</button>${stonesN() >= ECO_STAR1 ? `<button class="btn green" data-eco-again="${bn}">Encore ! <small>${ECO_TICKET}${ECO_STAR1}</small></button>` : ''}</div></div>`);
+    showModal(`<div class="cp-stage" data-n="1"><span class="eco-kick">${bn === 'ev' && ecoActive() ? esc(ecoActive().label) : bn === 'fam' ? 'Portail des familiers' : 'Portail des objets'}</span><div class="cp-mach" style="--ann:${RARC[x.ann != null ? x.ann : x.r]}">${ecoMachineSVG(true)}</div><button class="cp-cap r${x.ann != null ? x.ann : x.r}" data-eco-open="0" style="--rc:${RARC[x.ann != null ? x.ann : x.r]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[x.ann != null ? x.ann : x.r])}</button><p class="cp-hint">Touchez l’étoile pour l’ouvrir !</p><div class="cp-out" hidden></div><div class="cp-acts" hidden><button class="btn cream" data-closemodal="1">Ranger</button>${stonesN() >= ECO_STAR1 ? `<button class="btn green" data-eco-again="${bn}">Encore ! <small>${ECO_TICKET}${ECO_STAR1}</small></button>` : ''}</div></div>`);
   } else {
-    showModal(`<div class="cp-stage multi"><span class="eco-kick">${res.length} étoiles</span><div class="cp-row">${res.map((x, i) => `<button class="cp-cap mini r${x.r}" data-eco-open="${i}" style="--rc:${RARC[x.r]};--d:${(i * 0.07).toFixed(2)}s">${ecoCapsuleSVG(ECO_CAPC[x.r])}</button>`).join('')}</div><p class="cp-hint">Touchez une étoile, ou ouvrez tout d’un coup.</p><button class="btn gold" data-eco-openall="1">Tout ouvrir</button><div class="haul cp-grid" hidden></div><div class="cp-acts" hidden><button class="btn green big wide" data-closemodal="1">Tout ranger</button></div></div>`);
+    showModal(`<div class="cp-stage multi"><span class="eco-kick">${res.length} étoiles</span><div class="cp-row">${res.map((x, i) => `<button class="cp-cap mini r${x.ann != null ? x.ann : x.r}" data-eco-open="${i}" style="--rc:${RARC[x.ann != null ? x.ann : x.r]};--d:${(i * 0.07).toFixed(2)}s">${ecoCapsuleSVG(ECO_CAPC[x.ann != null ? x.ann : x.r])}</button>`).join('')}</div><p class="cp-hint">Touchez une étoile, ou ouvrez tout d’un coup.</p><button class="btn gold" data-eco-openall="1">Tout ouvrir</button><div class="haul cp-grid" hidden></div><div class="cp-acts" hidden><button class="btn green big wide" data-closemodal="1">Tout ranger</button></div></div>`);
   }
 }
 function ecoPrizeCard(x, i) {
+  if (x.dup) {
+    const D = x.dup, k = ecoLast ? ecoLast.indexOf(x) : -1;
+    const pet = (() => { try { return drawChar({ sp: D.sp }, null, 'rire', 'cpd' + uidGen()); } catch (e) { return ''; } })();
+    const tx = D.mode === 'awk' ? `<span class="hdup">⬆ Éveil <em>${ecoStars(D.lv)}</em></span>${k >= 0 ? `<button class="btn cream sm" data-eco-dup="${k}">Plutôt 🏅 +${D.med}</button>` : ''}` : `<span class="hdup">🏅 +${D.med} médaille${D.med > 1 ? 's' : ''}</span>`;
+    return `<div class="hcard dup r${x.r}" style="--rc:${RARC[x.r]};--d:${(0.06 * i).toFixed(2)}s"><span class="hico">${pet}</span><b>${esc(spName(D.sp))}</b><span class="hr">Déjà chez vous</span>${tx}</div>`;
+  }
   const it = x.it || { name: '?', rarity: x.r };
   const ic = x.egg ? drawEgg(x.egg.sp, x.egg.genes, 0, 'cpe' + i + uidGen()) : x.res ? ecoIconSVG(ecoActive() ? ecoActive().E : ECO_EVENTS[0]) : itemIcon(it);
   const tag = x.rec ? 'Nouvelle recette' : x.egg ? 'Œuf au refuge' : x.res ? 'Ressource' : it.dated ? (it.edition || '') : it.edition || '';
   return `<div class="hcard r${x.r}" style="--rc:${RARC[x.r]};--d:${(0.06 * i).toFixed(2)}s"><span class="hico">${ic}</span><b>${esc(it.name)}</b><span class="hr">${RARITY[x.r]}</span>${tag ? `<span class="hed">${esc(tag)}</span>` : ''}</div>`;
 }
 function ecoOpenCap(btn, i) {
-  const x = ecoLast && ecoLast[i]; if (!x || btn.classList.contains('open')) return;
+  const x = ecoLast && ecoLast[i]; if (!x || btn.classList.contains('open') || btn.dataset.up === '1') return;
+  // ça monte ! l'étoile annoncée change de couleur juste avant de s'ouvrir
+  if (x.ann != null && x.ann < x.r && !btn.dataset.up) {
+    btn.dataset.up = '1'; btn.classList.add('rise');
+    const st0 = btn.closest('.cp-stage'), m = st0 && st0.dataset.n === '1' ? st0.querySelector('.cp-mach') : null;
+    setTimeout(() => { btn.classList.remove('r' + x.ann); btn.classList.add('r' + x.r); btn.style.setProperty('--rc', RARC[x.r]); btn.innerHTML = ecoCapsuleSVG(ECO_CAPC[x.r]) + '<span class="cp-up">Ça monte !</span>'; if (m) m.style.setProperty('--ann', RARC[x.r]); }, reduceMotion() ? 0 : 450);
+    setTimeout(() => { btn.dataset.up = '2'; btn.classList.remove('rise'); ecoOpenCap(btn, i); }, reduceMotion() ? 300 : 1500);
+    return;
+  }
   btn.classList.add('open'); btn.disabled = true;
   const st = btn.closest('.cp-stage');
   if (st.dataset.n === '1') {
@@ -18354,6 +18421,10 @@ document.addEventListener('click', ev => {
   if (d.ecoPull) { ecoDoPull(d.ecoPull); return; }
   if (d.ecoAgain) { $('modal').hidden = true; ecoBanner = d.ecoAgain; ecoDoPull('1'); return; }
   if (d.ecoOpen !== undefined) { ecoOpenCap(el, +d.ecoOpen); return; }
+  if (d.ecoDup !== undefined) { const x = ecoLast && ecoLast[+d.ecoDup], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); const c = el.closest('.hcard'); if (c) c.outerHTML = ecoPrizeCard(x, 0); if (tab === 'village') renderPanel(); } return; }
+  if (d.ecoShop) { showModal(ecoShopHTML()); return; }
+  if (d.ecoMsp) { ecoMedSp = d.ecoMsp; showModal(ecoShopHTML()); return; }
+  if (d.ecoMbuy) { ecoMedBuy(d.ecoMbuy); return; }
   if (d.ecoOpenall) { const st = el.closest('.cp-stage'); st.querySelectorAll('.cp-cap:not(.open)').forEach((b, i) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), reduceMotion() ? 0 : i * 160)); return; }
   if (d.ecoEx) { const r = +d.ecoEx[0], n = ecoExchange(r, d.ecoEx.length > 1); if (n) { toast(`+${n * ECO_STAR1} pierres d’étoile ! Vos doublons repartent dans le monde.`); renderTop(); renderPanel(); } return; }
   if (d.ecoPresent) { ecoSelItem = ecoSelItem === d.ecoPresent ? null : d.ecoPresent; renderPanel(); return; }
@@ -18568,6 +18639,54 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 @keyframes ptBurst{0%{transform:scale(.8)}55%{transform:scale(3.6);opacity:1}100%{transform:scale(1);opacity:.9}}
 .cm-head{background:radial-gradient(circle at 30% 20%,#fff 0,#ece6ff 55%,#e2ecfb 100%)}
 @media (prefers-reduced-motion:reduce){.pt-svg .pt-swirl,.pt-svg .pt-st,.pt-svg .pt-core{animation:none!important}}
+.cm-med{display:inline-flex;align-items:center;gap:5px;margin-top:6px;background:#fff6dc;border:2px solid #e9c46a;border-radius:99px;padding:3px 10px 3px 6px;font:inherit;color:var(--ink);cursor:pointer}
+.cm-med b{font:800 16px var(--display)}.cm-med small{font-size:11px;color:var(--ink2)}
+.cm-feat{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:16px;background:linear-gradient(120deg,#fff4cf,#f1e9ff 70%);border:2.5px solid #e9c46a;box-shadow:0 3px 0 rgba(233,196,106,.45);position:relative;overflow:hidden}
+.cm-feat::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 45%,transparent 60%);transform:translateX(-100%);animation:cmShine 3.5s ease-in-out infinite}
+.cm-feat-pet{flex:0 0 74px;height:74px;background:#fff;border-radius:50%;border:2.5px solid #e9c46a;display:grid;place-items:center;overflow:hidden}
+.cm-feat-pet svg{width:92%;height:92%}
+.cm-feat div{display:flex;flex-direction:column;line-height:1.2}
+.cm-feat-k{font-size:11px;font-weight:800;color:#b98328;text-transform:uppercase;letter-spacing:.04em}
+.cm-feat b{font:800 20px var(--display)}
+.cm-feat em{font-style:normal;font-weight:800;color:#b98328}
+@keyframes cmShine{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.cm-steps{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.cm-steps-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.cm-steps-h b{font:800 15px var(--display)}.cm-steps-h span{font-size:12px;color:var(--ink2)}.cm-steps-h em{font-style:normal;font-weight:800}
+.cm-steps ol{list-style:none;display:flex;justify-content:space-between;margin:8px 0 4px;padding:0;position:relative}
+.cm-steps ol::before{content:"";position:absolute;left:18px;right:18px;top:17px;height:3px;background:var(--line);z-index:0}
+.cm-steps li{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;width:20%}
+.cm-steps li i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:#fff;border:3px solid var(--rc);color:var(--rc)}
+.cm-steps li.ok i{background:var(--rc);color:#fff}
+.cm-steps li.next i{animation:cmPulse 1.3s ease-in-out infinite;box-shadow:0 0 0 4px color-mix(in srgb,var(--rc) 25%,transparent)}
+.cm-steps li span{font-size:10.5px;font-weight:800;color:var(--rc)}
+.cm-steps p{margin:2px 0 0;font-size:11.5px;color:var(--ink2);text-align:center}
+@keyframes cmPulse{50%{transform:scale(1.12)}}
+.cm-sc-t.feat .cm-sc-i{border-color:#e9c46a;box-shadow:0 0 0 3px #fff1c2}
+.cm-sc-t.feat .cm-sc-n::after{content:" ✦";color:#b98328}
+.cm-awk{color:#d99a25!important;letter-spacing:-1px;font-size:11px!important}
+.cm-dupx{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0}
+.cm-dupx div{background:#faf6ee;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.3}
+.cm-dupx b{font-size:13px}
+.cm-more{background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px 10px}
+.cm-more summary{cursor:pointer;font:800 14px var(--display)}
+.cm-shop{display:flex;flex-direction:column;gap:6px;text-align:center}
+.cm-shop h2{margin:0}
+.cm-shop-n{display:inline-flex;align-self:center;align-items:center;gap:6px;background:#fff6dc;border:2px solid #e9c46a;border-radius:99px;padding:3px 14px}
+.cm-shop-n b{font:800 22px var(--display)}
+.cm-shop .cm-h{text-align:left;margin:6px 0 0}
+.cm-shop .cm-sc-row button{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.cm-shop .cm-sc-row button:disabled{opacity:.45}
+.cm-msp.on .cm-sc-i{border-color:var(--green,#5fae6e);box-shadow:0 0 0 3px #d8f0dc}
+.cm-shop-b{display:flex;gap:8px;justify-content:center}.cm-shop-b .btn{flex:1;display:flex;flex-direction:column}
+.cm-shop-tip{margin:0;color:var(--ink2)}
+.hcard .hdup{font-weight:800;font-size:13px;color:#b98328}.hcard .hdup em{font-style:normal;letter-spacing:-1px}
+.hcard.dup .hico svg{width:100%;height:100%}
+.cp-mach{filter:drop-shadow(0 0 18px var(--ann,transparent));transition:filter .4s}
+.cp-cap.rise{animation:cpRise 1s ease-in-out!important;opacity:1}
+.cp-up{position:absolute;left:50%;top:-18px;transform:translateX(-50%);white-space:nowrap;font:800 15px var(--display);color:var(--rc);text-shadow:0 2px 0 #fff;animation:cpUp .9s ease-out both}
+@keyframes cpRise{0%,100%{transform:scale(1)}30%{transform:scale(1.15) rotate(-6deg)}60%{transform:scale(1.25) rotate(6deg)}}
+@keyframes cpUp{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.cp-cap,.cp-cap.mini{animation:none;opacity:1}.cp-cap .cp-svg,.cp-cap::after,.cp-cap::before{animation:none!important}.cm-svg.run .cm-crank,.cm-svg.run .cm-caps,.tr-side,.tr-verd,.tr-res,.tr-ok{animation:none}}
 `;
   document.head.appendChild(st);
@@ -45911,6 +46030,27 @@ fu$(() => {
 .fu-x{flex:1;min-width:0;display:grid;text-align:left}.fu-x b{font:800 14px var(--display,inherit);color:#4a3528}.fu-x small{font:600 12px/1.3 var(--body,system-ui);color:#7a6250}
 .fu-ok{flex:none;font:800 12px var(--body,system-ui);color:#3f7f3a}.fu-c .btn{flex:none}`;
   document.head.appendChild(st);
+});
+
+// v217 : éveil des espèces (doublons du Portail des familiers, 28_economie.js)
+// Chaque étoile d'éveil d'une espèce : +5 % de portée et 5 % de chance d'un objet en plus au retour de voyage.
+const pzAwk = k => { try { const sp = spOf(k); return sp ? Math.min(ECO_AWK_MAX, ecoState().awk[sp] || 0) : 0; } catch (e) { return 0; } };
+if (typeof dfRange === 'function') dfRange = (orig => function (k) {
+  const R = orig.apply(this, arguments);
+  try {
+    const n = pzAwk(k);
+    if (n && R) { const km = Math.round(R.km * 0.05 * n); if (km > 0) { R.parts.push({ id: 'eveil', lbl: `Éveil ${'★'.repeat(n)}`, km }); R.km += km; R.sum = (R.sum || 0) + km; R.world = R.km >= DF_WORLD; } }
+  } catch (e) {}
+  return R;
+})(dfRange);
+GAME.on('trip:return', e => {
+  try {
+    const n = pzAwk(e && e.who), its = (e && e.items || []).filter(it => it && it.cat && !it.tresor && !it.trophy);
+    if (!n || !its.length || Math.random() >= 0.05 * n) return;
+    const src = its[Math.floor(Math.random() * its.length)], c = Object.assign({}, src, { id: uidGen(), date: Date.now() });
+    S.inv.push(c); save();
+    setTimeout(() => toast(`⬆ Éveil : +1 ${c.name}`), 900);
+  } catch (er) {}
 });
 
 })();
