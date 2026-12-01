@@ -18117,17 +18117,17 @@ function ecoRenderMachine(box) {
   let h = `<div class="cm-wrap"><div class="cm-head"><div class="cm-mach">${ecoMachineSVG(false)}</div><div class="cm-side"><span class="eco-kick">Village · au bout du chemin</span><h2>Le Portail des étoiles</h2><p>Offrez des pierres d’étoile au portail… et voyez ce qu’il fait apparaître !</p><div class="cm-tk">${ecoTk(stonesN())}<span>pierre${stonesN() > 1 ? 's' : ''} d’étoile</span></div></div></div>`;
   // bannières
   h += `<div class="cm-bans" role="tablist"><button role="tab" aria-selected="${bn === 'perm'}" data-eco-ban="perm"><b>Souvenirs du monde</b><small>Permanente</small></button>${occ ? `<button role="tab" aria-selected="${bn === 'ev'}" data-eco-ban="ev" style="--ec:${occ.E.color}">${ecoIconSVG(occ.E, 'sm')}<b>${esc(occ.label)}</b><small>jusqu’au ${ecoDate(occ.e)}</small></button>` : ''}</div>`;
-  h += bn === 'ev' && occ ? `<p class="cm-bdesc">Objets datés exclusifs « ${esc(occ.label)} », ${esc(occ.E.res[1])} et l’œuf <b>scintillant</b> (légendaire) de la variante ${esc(occ.E.egg.pal)}.</p>` : `<p class="cm-bdesc">Formes <b>étoilées</b> de vos compagnons, tenues et décorations introuvables ailleurs. Jamais de nouvelle espèce : celles-là, on les découvre en voyageant.</p>`;
+  h += bn === 'ev' && occ ? `<p class="cm-bdesc">Objets datés exclusifs « ${esc(occ.label)} », ${esc(occ.E.res[1])} et l’œuf <b>scintillant</b> (légendaire) de la variante ${esc(occ.E.egg.pal)}.</p>` : `<p class="cm-bdesc">Chaque invocation fait apparaître <b>un cadeau</b> au hasard. La liste complète est juste en dessous.</p>`;
   // garanties
   const le = ECO_PITY_E - P.e, ll = ECO_PITY_L - P.l;
   h += `<div class="cm-pity"><div><span>Épique ou mieux garanti dans</span><b>${le} invocation${le > 1 ? 's' : ''}</b><i class="cm-bar"><i style="width:${(P.e / ECO_PITY_E * 100).toFixed(0)}%;background:${RARC[3]}"></i></i></div><div><span>Légendaire garanti dans</span><b>${ll} invocation${ll > 1 ? "s" : ""}</b><i class="cm-bar"><i style="width:${(P.l / ECO_PITY_L * 100).toFixed(0)}%;background:${RARC[4]}"></i></i></div></div>`;
   // boutons
   h += `<div class="cm-go"><button class="btn green big" data-eco-pull="1" ${stonesN() >= ECO_STAR1 ? '' : 'disabled'}>Invoquer<small>${ECO_TICKET} ${ECO_STAR1}</small></button><button class="btn gold" data-eco-pull="10" ${stonesN() >= ECO_STAR10 ? '' : 'disabled'}>×10<small>${ECO_TICKET} ${ECO_STAR10}</small></button></div>`;
   h += `<div class="cm-lux"><span>${COIN}<span><b>Vœu du jour</b><small>Une invocation par jour contre ${ECO_LUX} pièces</small></span></span><button class="btn cream sm" data-eco-pull="lux" ${luxOK && S.coins >= ECO_LUX ? '' : 'disabled'}>${luxOK ? coins(ECO_LUX) : 'Demain'}</button></div>`;
+  h += ecoShowcase(bn, occ);
   // probabilités
-  h += `<details class="cm-rates" open><summary>Probabilités et garanties</summary><div class="cm-rt">${ECO_RATES.map((p, r) => `<span style="--rc:${RARC[r]}"><i></i>${RARITY[r]}<b>${String(p).replace('.', ',')} %</b></span>`).join('')}</div><p class="small">La 10ᵉ invocation sans objet épique donne forcément un épique ou un légendaire ; la 50ᵉ sans légendaire donne forcément un légendaire. Chaque bannière a ses compteurs. Aucun achat : les pierres d’étoile se gagnent en jouant, jamais avec de l’argent réel.</p></details>`;
+  h += `<details class="cm-rates"><summary>Chances par rareté et garanties</summary><div class="cm-rt">${ECO_RATES.map((p, r) => `<span style="--rc:${RARC[r]}"><i></i>${RARITY[r]}<b>${String(p).replace('.', ',')} %</b></span>`).join('')}</div><p class="small">La 10ᵉ invocation sans objet épique donne forcément un épique ou un légendaire ; la 50ᵉ sans légendaire donne forcément un légendaire. Chaque bannière a ses compteurs. Aucun achat : les pierres d’étoile se gagnent en jouant, jamais avec de l’argent réel.</p></details>`;
   // contenu
-  h += `<details class="cm-pool"><summary>Ce que contient la ${bn === 'ev' ? 'bannière' : 'bannière permanente'}</summary>${[4, 3, 2, 1, 0].map(r => `<div class="cm-pr"><b style="color:${RARC[r]}">${RARITY[r]}</b><span>${ecoPrizePool(bn, r, occ).map(p => esc(ecoPrizeLabel(p, occ))).join(' · ')}</span></div>`).join('')}</details>`;
   // échange du surplus
   const s0 = ecoSurplus(0), s1 = ecoSurplus(1), xl = ecoExLeft(), n0 = Math.min(xl, Math.floor(s0.length / ECO_EXCH[0])), n1 = Math.min(xl, Math.floor(s1.length / ECO_EXCH[1]));
   h += `<h3 class="cm-h">Échanger le surplus contre des pierres <small class="tr-opt">${ecoExLeft()}/${ECO_EXDAY} aujourd’hui</small></h3><p class="small cm-ex">Vos doublons repartent dans le monde : on garde toujours les ${E.keep} plus récents de chaque objet commun (et 2 de chaque peu commun), ce qui est réservé à une commande, porté, acheté, daté ou unique.</p><div class="cm-exs">`;
@@ -18136,6 +18136,48 @@ function ecoRenderMachine(box) {
   h += `<label class="cm-keep">Garder <select data-eco-keep="1">${[1, 2, 3, 5, 8].map(n => `<option value="${n}" ${n === E.keep ? 'selected' : ''}>${n}</option>`).join('')}</select> exemplaire(s) de chaque objet commun</label></div>`;
   h += `<h3 class="cm-h">Gagner des pierres d’étoile</h3><ul class="cm-earn"><li><b>Défis et carnet de région</b><span>Tampons, pages, gardiens, défis réussis</span></li><li><b>Tournoi de style</b><span>10 à 50 chaque semaine</span></li><li><b>Cadeaux</b><span>Série de connexion, anniversaires, bienvenue</span></li><li><b>Commandes difficiles</b><span>3 objets, délai ou grosse commande : +10</span></li><li><b>Paliers de collection</b><span>+10 aux paliers 50 % et 100 %</span></li>${occ ? `<li><b>Boutique ${esc(occ.E.name)}</b><span>jusqu’à 30 pierres</span></li>` : ''}<li><b>Surplus</b><span>Échangez vos doublons ci-dessus</span></li></ul></div>`;
   box.innerHTML = h;
+}
+// v215 : vitrine claire de ce que l'on peut obtenir (rangée par sorte de cadeau, avec dessins et chances)
+function ecoShowcase(bn, occ) {
+  const G = { oeuf: [], tenue: [], deco: [], recette: [], autre: [] }, pct = { oeuf: 0, tenue: 0, deco: 0, recette: 0, autre: 0 };
+  const own = ecoOwnedSp(), seen = new Set();
+  for (let r = 4; r >= 0; r--) {
+    const pool = ecoPrizePool(bn, r, occ); if (!pool.length) continue;
+    const each = ECO_RATES[r] / pool.length;
+    for (const p of pool) {
+      let g = 'autre', it = null, nm = ecoPrizeLabel(p, occ);
+      if (Array.isArray(p)) { g = p[1] === 'v' ? 'tenue' : p[1] === 'd' ? 'deco' : 'autre'; it = { name: p[0], cat: p[1], sub: p[2], rarity: p[3], look: p[4], color: p[5] }; }
+      else if (p.recipe) { const rc = ECO_RECIPES.find(x => x.id === p.recipe); g = 'recette'; if (rc) { nm = rc.out[0]; it = { name: rc.out[0], cat: rc.out[1], sub: rc.out[2], rarity: r, look: rc.out[4], color: rc.out[5] }; } }
+      else if (p.egg != null || p.evEgg != null) g = 'oeuf';
+      else if (p.evItem != null && occ) { const d = occ.E.items[p.evItem]; g = d[1] === 'v' ? 'tenue' : 'deco'; it = { name: d[0], cat: d[1], sub: d[2], rarity: r, look: d[4], color: d[5] }; nm = `${d[0]} ${occ.y}`; }
+      pct[g] += each;
+      const key = g + '|' + nm; if (seen.has(key)) continue; seen.add(key);
+      let art = '';
+      if (g === 'oeuf') {
+        const sp = p.evEgg != null && occ ? occ.E.egg.sp : own[0], col = r >= 4 ? ['#fff1c2', '#f2c14e'] : r >= 3 ? ['#e3dcff', '#8f86e6'] : ['#fff3e2', '#f3aec1'];
+        void sp; const stars = r >= 3 ? `<path d="M30 30 l2 4.5 5 .6 -3.7 3.4 1 5 -4.3 -2.5 -4.3 2.5 1 -5 -3.7 -3.4 5 -.6z" fill="#fff"/><circle cx="58" cy="52" r="2.6" fill="#fff"/><circle cx="40" cy="66" r="2" fill="#fff"/>` : `<circle cx="34" cy="40" r="5" fill="${col[1]}"/><circle cx="56" cy="58" r="6" fill="${col[1]}"/><circle cx="38" cy="66" r="3.5" fill="${col[1]}"/>`;
+        art = `<svg viewBox="0 0 90 100"><path d="M45 6 C66 6 80 40 80 62 C80 84 64 96 45 96 C26 96 10 84 10 62 C10 40 24 6 45 6Z" fill="${r >= 3 ? col[1] : col[0]}" stroke="#5b4636" stroke-width="4.5"/>${r >= 3 ? `<path d="M45 6 C66 6 80 40 80 62 C80 84 64 96 45 96Z" fill="#000" opacity=".1"/>` : ''}${stars}</svg>`;
+        nm = p.evEgg != null ? (p.evEgg ? `Œuf scintillant ${occ.E.egg.pal}` : `Œuf ${occ.E.egg.pal}`) : r >= 4 ? 'Œuf étoilé doré' : r >= 3 ? 'Œuf étoilé' : 'Œuf de compagnon';
+      } else if (it) { try { art = itemIcon(it); } catch (e) {} }
+      else art = '<b>✦</b>';
+      G[g].push(`<div class="cm-sc-t" style="--rc:${RARC[r]}"><span class="cm-sc-i">${art}</span><span class="cm-sc-n">${esc(nm)}</span><small>${RARITY[r]}</small></div>`);
+    }
+  }
+  const spN = own.map(x => spName(x)).join(', ');
+  const T = {
+    oeuf: ['Œufs', bn === 'ev' && occ ? `Un compagnon aux couleurs de l’événement.` : `Un bébé <b>${esc(spN)}</b> avec un pelage spécial : <b>étoilé</b> (violet) ou <b>doré</b>. Jamais une nouvelle espèce : celles-là, on les trouve en voyageant.`],
+    tenue: ['Tenues', 'Des habits à mettre à vos compagnons.'],
+    deco: ['Décorations', 'Pour décorer votre foyer.'],
+    recette: ['Recettes', 'Pour fabriquer vous-même cet objet à l’atelier.'],
+    autre: ['Autres', occ ? `Des ${esc(occ.E.res[1])} pour la boutique de l’événement.` : ''],
+  };
+  const f = v => v >= 10 ? Math.round(v) : String(Math.round(v * 10) / 10).replace('.', ',');
+  let h = `<section class="cm-sc"><h3 class="cm-h">Ce que vous pouvez obtenir</h3>`;
+  for (const g of ['oeuf', 'tenue', 'deco', 'recette', 'autre']) {
+    if (!G[g].length) continue;
+    h += `<div class="cm-sc-g"><div class="cm-sc-h"><b>${T[g][0]}</b><span class="cm-sc-p">${f(pct[g])} % des invocations</span></div><p>${T[g][1]}</p><div class="cm-sc-row">${G[g].join('')}</div></div>`;
+  }
+  return h + `</section>`;
 }
 function ecoPrizeLabel(p, occ) {
   if (Array.isArray(p)) return p[0];
@@ -18373,6 +18415,19 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .cm-bans button[aria-selected="true"]{background:#fff;border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
 .cm-bans button[data-eco-ban="ev"][aria-selected="true"]{background:linear-gradient(180deg,#fff,#fff0dc);border-color:var(--ec)}
 .cm-bdesc{margin:0;font-size:13.5px;color:var(--ink2);text-align:center}
+.cm-sc{display:flex;flex-direction:column;gap:8px}
+.cm-sc .cm-h{margin:4px 0 0;font:800 17px var(--display);color:var(--ink)}
+.cm-sc-g{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.cm-sc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cm-sc-h b{font:800 15px var(--display)}
+.cm-sc-p{font-size:12px;font-weight:800;color:#6f5fc9;background:#efeaff;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.cm-sc-g p{margin:3px 0 6px;font-size:12.5px;color:var(--ink2);line-height:1.35}
+.cm-sc-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px 4px}
+.cm-sc-t{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.cm-sc-i{width:52px;height:52px;border-radius:14px;background:#faf6ee;border:2.5px solid var(--rc);display:grid;place-items:center;padding:6px;box-sizing:border-box}
+.cm-sc-i svg{width:100%;height:100%}
+.cm-sc-n{font-size:11px;font-weight:700;line-height:1.15}
+.cm-sc-t small{font-size:10px;font-weight:800;color:var(--rc)}
 .cm-pity{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cm-pity>div{background:#fff;border:2px solid var(--line);border-radius:12px;padding:5px 9px;display:flex;flex-direction:column;gap:1px}
 .cm-pity span{font-size:11.5px;color:var(--muted);line-height:1.2}.cm-pity b{font:800 16px var(--display)}
