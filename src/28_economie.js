@@ -1511,9 +1511,9 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .pt-lux svg{width:26px;height:26px;flex:0 0 26px}.pt-lux:disabled{opacity:.55}
 .pt-gift{font-size:22px;animation:ptFloat 2s ease-in-out infinite}
 .cm-info{display:flex;flex-direction:column;gap:8px;max-height:75vh;overflow:auto;text-align:left}
-.pt-strip{position:relative;overflow:hidden;margin:2px -4px 0;padding:6px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.pt-track{display:flex;gap:8px;width:max-content;animation:ptMarq var(--dur) linear infinite}
-.pt-strip:active .pt-track,.pt-strip:hover .pt-track{animation-play-state:paused}
+.pt-strip{position:relative;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;margin:2px -4px 0;padding:6px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.pt-strip::-webkit-scrollbar{display:none}
+.pt-track{display:flex;gap:8px;width:max-content;padding:0 6px}
 @keyframes ptMarq{to{transform:translateX(-50%)}}
 .pt-tile{position:relative;flex:0 0 auto;width:62px;height:62px;border-radius:16px;background:#fff;border:3px solid var(--rc);box-shadow:0 0 0 2px #fff,0 0 12px color-mix(in srgb,var(--rc) 60%,transparent);padding:5px;cursor:pointer}
 .pt-tile span{display:grid;place-items:center;width:100%;height:100%}.pt-tile svg{width:100%;height:100%}

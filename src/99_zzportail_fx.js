@@ -164,3 +164,22 @@ if (typeof renderBag === 'function') renderBag = (orig => function (box) {
   return r;
 })(renderBag);
 (() => { const st = document.createElement('style'); st.textContent = `.pt-recbar{width:100%;display:flex;align-items:center;gap:10px;margin:0 0 10px;background:linear-gradient(90deg,#e4f7e8,#fff);border:2.5px solid #7fcf9f;border-radius:16px;padding:8px 12px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}.pt-recbar>span:first-child{font-size:26px}.pt-recbar span{display:flex;flex-direction:column;line-height:1.2}.pt-recbar b{font:800 15px var(--display)}.pt-recbar small{font-size:12px;color:var(--ink2)}.pt-recbar i{margin-left:auto;font-style:normal;font-size:22px;color:#4f9f78}`; document.head.appendChild(st); })();
+
+// la bande « à gagner » défile toute seule, mais on peut aussi la faire glisser du doigt (elle repart 2,5 s après)
+(() => {
+  let last = 0, holdUntil = 0, acc = 0;
+  const hold = () => { holdUntil = performance.now() + 2500; };
+  ['pointerdown', 'touchstart', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest('.pt-strip')) hold(); }, { passive: true }));
+  function step(now) {
+    const dt = last ? Math.min(64, now - last) : 16; last = now;
+    const el = document.querySelector('.pt-strip');
+    if (el && el.offsetParent && now > holdUntil && !ptfxRM()) {
+      const tr = el.firstElementChild, half = tr ? tr.scrollWidth / 2 : 0;
+      acc += dt * 0.035; const px = Math.floor(acc); acc -= px;
+      if (px) el.scrollLeft += px;
+      if (half && el.scrollLeft >= half) el.scrollLeft -= half;
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();

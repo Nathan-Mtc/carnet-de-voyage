@@ -18813,9 +18813,9 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .pt-lux svg{width:26px;height:26px;flex:0 0 26px}.pt-lux:disabled{opacity:.55}
 .pt-gift{font-size:22px;animation:ptFloat 2s ease-in-out infinite}
 .cm-info{display:flex;flex-direction:column;gap:8px;max-height:75vh;overflow:auto;text-align:left}
-.pt-strip{position:relative;overflow:hidden;margin:2px -4px 0;padding:6px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.pt-track{display:flex;gap:8px;width:max-content;animation:ptMarq var(--dur) linear infinite}
-.pt-strip:active .pt-track,.pt-strip:hover .pt-track{animation-play-state:paused}
+.pt-strip{position:relative;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;margin:2px -4px 0;padding:6px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.pt-strip::-webkit-scrollbar{display:none}
+.pt-track{display:flex;gap:8px;width:max-content;padding:0 6px}
 @keyframes ptMarq{to{transform:translateX(-50%)}}
 .pt-tile{position:relative;flex:0 0 auto;width:62px;height:62px;border-radius:16px;background:#fff;border:3px solid var(--rc);box-shadow:0 0 0 2px #fff,0 0 12px color-mix(in srgb,var(--rc) 60%,transparent);padding:5px;cursor:pointer}
 .pt-tile span{display:grid;place-items:center;width:100%;height:100%}.pt-tile svg{width:100%;height:100%}
@@ -46368,6 +46368,25 @@ if (typeof renderBag === 'function') renderBag = (orig => function (box) {
   return r;
 })(renderBag);
 (() => { const st = document.createElement('style'); st.textContent = `.pt-recbar{width:100%;display:flex;align-items:center;gap:10px;margin:0 0 10px;background:linear-gradient(90deg,#e4f7e8,#fff);border:2.5px solid #7fcf9f;border-radius:16px;padding:8px 12px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}.pt-recbar>span:first-child{font-size:26px}.pt-recbar span{display:flex;flex-direction:column;line-height:1.2}.pt-recbar b{font:800 15px var(--display)}.pt-recbar small{font-size:12px;color:var(--ink2)}.pt-recbar i{margin-left:auto;font-style:normal;font-size:22px;color:#4f9f78}`; document.head.appendChild(st); })();
+
+// la bande « à gagner » défile toute seule, mais on peut aussi la faire glisser du doigt (elle repart 2,5 s après)
+(() => {
+  let last = 0, holdUntil = 0, acc = 0;
+  const hold = () => { holdUntil = performance.now() + 2500; };
+  ['pointerdown', 'touchstart', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest('.pt-strip')) hold(); }, { passive: true }));
+  function step(now) {
+    const dt = last ? Math.min(64, now - last) : 16; last = now;
+    const el = document.querySelector('.pt-strip');
+    if (el && el.offsetParent && now > holdUntil && !ptfxRM()) {
+      const tr = el.firstElementChild, half = tr ? tr.scrollWidth / 2 : 0;
+      acc += dt * 0.035; const px = Math.floor(acc); acc -= px;
+      if (px) el.scrollLeft += px;
+      if (half && el.scrollLeft >= half) el.scrollLeft -= half;
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
 
 })();
 </script>
