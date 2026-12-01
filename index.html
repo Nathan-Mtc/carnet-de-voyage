@@ -46253,6 +46253,28 @@ const ptfxRM = () => { try { return reduceMotion(); } catch (e) { return false; 
 function ptfxClear() { ptfxT.forEach(clearTimeout); ptfxT = []; }
 function ptfxClose() { ptfxClear(); const o = document.getElementById('ptFx'); if (o) o.remove(); try { renderTop(); if (tab === 'village') renderPanel(); } catch (e) {} }
 function ptfxPhase(ov, p) { ov.classList.add(p); }
+// v222 : plusieurs mises en scène, tirées au hasard (l'aurore et la faille dorée annoncent souvent un grand cadeau)
+let ptfxLastSc = '';
+function ptfxScene(best) {
+  let L = ['portail', 'meteore', 'compagnon', 'constellation'];
+  if (best >= 3 && Math.random() < 0.5) return ptfxLastSc = 'aurore';
+  L = L.filter(x => x !== ptfxLastSc);
+  return ptfxLastSc = L[Math.floor(Math.random() * L.length)];
+}
+function ptfxSceneHTML(sc) {
+  if (sc === 'meteore') return `<div class="sc-met">${Array.from({ length: 9 }, (_, i) => `<i style="--y:${(Math.random() * 70).toFixed(0)}%;--x:${(30 + Math.random() * 70).toFixed(0)}%;--d:${(i * 0.13 + Math.random() * 0.2).toFixed(2)}s"></i>`).join('')}<b class="sc-big"></b><span class="sc-wave"></span><span class="sc-wave w2"></span></div>`;
+  if (sc === 'compagnon') {
+    let pet = ''; try { const k = (S.sel && CHARS[S.sel]) ? S.sel : Object.keys(CHARS)[0]; pet = drawChar(k, S.outfits && S.outfits[k], 'rire', 'scp' + uidGen()); } catch (e) {}
+    return `<div class="sc-cmp"><div class="sc-walk"><span class="sc-star"></span><div class="sc-pet">${pet}</div></div><span class="sc-dust"></span></div>`;
+  }
+  if (sc === 'constellation') {
+    const P = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [100 + 80 * Math.cos(a), 105 + 80 * Math.sin(a)]; });
+    const ord = [0, 2, 4, 1, 3, 0].map(i => P[i].map(v => v.toFixed(1)).join(',')).join(' ');
+    return `<div class="sc-con"><svg viewBox="0 0 200 210"><polyline points="${ord}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" pathLength="100"/>${P.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" style="--d:${(i * 0.18).toFixed(2)}s"/>`).join('')}</svg></div>`;
+  }
+  if (sc === 'aurore') return `<div class="sc-aur"><i></i><i></i><i></i><span class="sc-crack"></span></div>`;
+  return '';
+}
 ecoPullShow = function (res, bn) {
   ecoLast = res; if (!res || !res.length) return;
   ptfxClear(); const old = document.getElementById('ptFx'); if (old) old.remove();
@@ -46262,9 +46284,9 @@ ecoPullShow = function (res, bn) {
   const stream = Array.from({ length: 28 }, (_, i) => `<i style="--a:${Math.round(i * 360 / 28 + Math.random() * 8)}deg;--d:${(Math.random() * 1.2).toFixed(2)}s;--l:${110 + Math.round(Math.random() * 90)}px"></i>`).join('');
   const title = bn === 'ev' && ecoActive() ? esc(ecoActive().label) : bn === 'fam' ? 'Portail des familiers' : 'Portail des objets';
   const ov = document.createElement('div');
-  ov.id = 'ptFx'; ov.className = `ptfx${multi ? ' multi' : ''}`; ov.style.setProperty('--bc', ECO_CAPC[best]);
+  const sc = ptfxScene(best); ov.id = 'ptFx'; ov.className = `ptfx sc-${sc}${multi ? ' multi' : ''}`; ov.style.setProperty('--bc', ECO_CAPC[best]);
   ov.innerHTML = `<div class="ptfx-bg"></div><div class="ptfx-stream">${stream}</div><span class="ptfx-kick">${title}</span>
-<div class="ptfx-beam"></div><div class="ptfx-gate">${ecoMachineSVG(true)}</div><div class="ptfx-flash"></div>
+<div class="ptfx-beam"></div>${ptfxSceneHTML(sc)}<div class="ptfx-gate">${ecoMachineSVG(true)}</div><div class="ptfx-flash"></div>
 <div class="ptfx-orbs">${res.map((x, i) => `<div class="ptfx-slot" style="--i:${i}"><button class="cp-cap ptfx-orb r${ann(x)}" data-eco-open="${i}" style="--rc:${RARC[ann(x)]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[ann(x)])}</button></div>`).join('')}</div>
 <p class="ptfx-hint">${multi ? 'Touchez les étoiles !' : 'Touchez l’étoile !'}</p>
 <div class="ptfx-acts">${multi ? '<button class="btn gold" data-ptfx-all="1">Tout ouvrir</button>' : ''}</div>
@@ -46273,8 +46295,8 @@ ecoPullShow = function (res, bn) {
   document.body.appendChild(ov);
   const rm = ptfxRM();
   ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p1'), 30));
-  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p2'), rm ? 60 : 1300));
-  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p3'), rm ? 90 : 2300));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p2'), rm ? 60 : 1400));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p3'), rm ? 90 : 2500));
 };
 function ptfxSkip() { const ov = document.getElementById('ptFx'); if (!ov) return; ptfxClear(); ['p1', 'p2', 'p3'].forEach(p => ov.classList.add(p)); ov.classList.add('fast'); }
 function ptfxDoneCheck(ov) {
@@ -46436,6 +46458,57 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .ptfx-bub{position:absolute;top:2px;right:-14px;background:#fff;color:var(--ink);font:800 14px var(--display);border:2.5px solid var(--ink);border-radius:14px;padding:3px 9px;animation:ptfxPop .5s cubic-bezier(.3,1.7,.5,1) .5s both}
 .ptfx-hname{position:relative;font:800 30px var(--display);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
 .ptfx-hatch .hbig,.ptfx-hatch .btn{position:relative}
+.ptfx:not(.sc-portail) .ptfx-gate,.ptfx:not(.sc-portail) .ptfx-stream,.ptfx:not(.sc-portail) .ptfx-beam{display:none}
+/* météores */
+.sc-met{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.sc-met i{position:absolute;left:var(--x);top:var(--y);width:130px;height:3px;border-radius:3px;background:linear-gradient(90deg,#fff,rgba(255,255,255,.5) 30%,transparent);box-shadow:0 0 8px #fff;opacity:0;transform:rotate(-32deg)}
+.ptfx.p1:not(.p3) .sc-met i{animation:scMet .8s linear var(--d) infinite}
+@keyframes scMet{0%{opacity:0;transform:translate(40vw,-26vw) rotate(-32deg)}15%{opacity:1}100%{opacity:0;transform:translate(-60vw,38vw) rotate(-32deg)}}
+.sc-big{position:absolute;left:50%;top:42%;width:46px;height:46px;margin:-23px;border-radius:50%;background:radial-gradient(circle,#fff 0,var(--bc) 55%,transparent 72%);box-shadow:0 0 40px 10px var(--bc);opacity:0}
+.sc-big::after{content:"";position:absolute;left:30px;top:6px;width:220px;height:30px;border-radius:30px;background:linear-gradient(90deg,var(--bc),transparent);transform-origin:0 50%;transform:rotate(-32deg);filter:blur(3px);opacity:.85}
+.ptfx.p2 .sc-big{animation:scBig .75s cubic-bezier(.6,0,1,1) forwards}
+@keyframes scBig{0%{opacity:1;transform:translate(70vw,-50vw) scale(.6)}100%{opacity:1;transform:none scale(1.4)}}
+.sc-wave{position:absolute;left:50%;top:42%;width:60px;height:60px;margin:-30px;border-radius:50%;border:5px solid var(--bc);box-shadow:0 0 20px var(--bc);opacity:0}
+.ptfx.p2 .sc-wave{animation:scWave .9s ease-out .7s forwards}.ptfx.p2 .sc-wave.w2{animation-delay:.85s}
+@keyframes scWave{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(9)}}
+.ptfx.sc-meteore.p2:not(.p3){animation:ptfxShake .1s linear .72s 6}
+/* le compagnon messager */
+.sc-cmp{position:absolute;inset:0;pointer-events:none}
+.sc-walk{position:absolute;left:50%;top:46%;width:130px;height:180px;margin:-90px -65px;transform:translateX(-80vw)}
+.ptfx.p1 .sc-walk{animation:scWalk 1.3s ease-out forwards}
+@keyframes scWalk{0%{transform:translateX(-80vw)}20%{transform:translateX(-60vw) translateY(-14px)}35%{transform:translateX(-44vw)}50%{transform:translateX(-30vw) translateY(-14px)}65%{transform:translateX(-16vw)}80%{transform:translateX(-5vw) translateY(-10px)}100%{transform:none}}
+.sc-pet{position:absolute;bottom:0;left:0;width:130px;height:130px}.sc-pet svg{width:100%;height:100%}
+.ptfx.p2 .sc-pet{animation:scJump .5s ease-out 2}
+@keyframes scJump{50%{transform:translateY(-30px)}}
+.sc-star{position:absolute;left:50%;top:0;width:40px;height:40px;margin-left:-20px;background:#fff6c8;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);filter:drop-shadow(0 0 10px var(--bc));animation:ptFloat 1s ease-in-out infinite}
+.ptfx.p2 .sc-star{animation:scStar 1s ease-in forwards;background:var(--bc)}
+@keyframes scStar{0%{transform:none}40%{transform:translateY(-40px) scale(1.4) rotate(40deg)}100%{transform:translateY(-60px) scale(5) rotate(200deg);opacity:.9}}
+.ptfx.p3 .sc-cmp{opacity:0;transition:opacity .3s}
+/* constellation */
+.sc-con{position:absolute;left:50%;top:42%;width:250px;height:262px;margin:-131px -125px;pointer-events:none}
+.sc-con svg{width:100%;height:100%;overflow:visible}
+.sc-con circle{fill:#fff;opacity:0;filter:drop-shadow(0 0 6px #fff)}
+.ptfx.p1 .sc-con circle{animation:scDot .4s ease-out var(--d) forwards}
+@keyframes scDot{0%{opacity:0;transform-box:fill-box;transform:scale(0)}60%{opacity:1;transform:scale(1.8)}100%{opacity:1;transform:scale(1)}}
+.sc-con polyline{stroke-dasharray:100;stroke-dashoffset:100;filter:drop-shadow(0 0 4px #fff)}
+.ptfx.p1 .sc-con polyline{animation:scDraw .8s ease-in-out .9s forwards}
+@keyframes scDraw{to{stroke-dashoffset:0}}
+.ptfx.p2 .sc-con{animation:scConGo 1.1s ease-in forwards}
+.ptfx.p2 .sc-con polyline,.ptfx.p2 .sc-con circle{stroke:var(--bc);fill:var(--bc);filter:drop-shadow(0 0 10px var(--bc))}
+.ptfx.p2 .sc-con polyline{fill:none}
+@keyframes scConGo{0%{transform:none}100%{transform:rotate(216deg) scale(1.6);opacity:.2}}
+/* aurore + faille */
+.sc-aur{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.sc-aur i{position:absolute;left:-30%;right:-30%;height:46%;top:10%;border-radius:50%;filter:blur(26px);opacity:0;background:linear-gradient(180deg,transparent,#5fe0b0 40%,#9a7fff 70%,transparent);animation:scAur 3.2s ease-in-out infinite alternate}
+.sc-aur i:nth-child(2){top:24%;animation-delay:-1s;background:linear-gradient(180deg,transparent,#7fd0ff 40%,#e58cff 70%,transparent)}
+.sc-aur i:nth-child(3){top:2%;animation-delay:-2s;height:30%}
+.ptfx.p1 .sc-aur i{opacity:.75}
+.ptfx.p2 .sc-aur i{background:linear-gradient(180deg,transparent,var(--bc) 50%,transparent);transition:background .5s}
+@keyframes scAur{0%{transform:translateX(-12%) skewY(-6deg) scaleY(.8)}100%{transform:translateX(12%) skewY(6deg) scaleY(1.15)}}
+.sc-crack{position:absolute;left:50%;top:8%;bottom:30%;width:8px;margin-left:-4px;background:linear-gradient(180deg,transparent,#fff 15%,var(--bc) 50%,#fff 85%,transparent);box-shadow:0 0 30px 8px var(--bc);transform:scaleY(0);clip-path:polygon(50% 0,100% 12%,20% 30%,90% 48%,10% 66%,80% 84%,50% 100%,0 84%,70% 66%,0 48%,60% 30%,0 12%)}
+.ptfx.p2 .sc-crack{animation:scCrack 1s cubic-bezier(.5,0,.3,1) forwards}
+@keyframes scCrack{0%{transform:scaleY(0)}50%{transform:scaleY(1);width:8px}100%{transform:scaleY(1);width:90px;margin-left:-45px;opacity:1}}
+.ptfx.sc-aurore.p2:not(.p3){animation:ptfxShake .1s linear .5s 5}
 .ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
 .ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
 .ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
@@ -46499,7 +46572,7 @@ renderPanel = (o => function () { const r = o.apply(this, arguments); ptReadyMar
 renderTop = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderTop);
 (() => { const st = document.createElement('style'); st.textContent = `.pt-ready{position:relative}.pt-ready::after{content:"";position:absolute;inset:2px;border-radius:14px;pointer-events:none;box-shadow:0 0 0 2px #f2c14e,0 0 14px 2px rgba(242,193,78,.8);animation:ptReady 1.8s ease-in-out infinite}@keyframes ptReady{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.pt-ready::after{animation:none}}`; document.head.appendChild(st); })();
 setTimeout(ptReadyMark, 1500);
-window.__ptfx = { show: (r, b) => ecoPullShow(r, b), mark: ptReadyMark };
+window.__ptfx = { show: (r, b) => ecoPullShow(r, b), mark: ptReadyMark, scene: v => { ptfxLastSc = ''; ptfxScene = () => v; } };
 
 })();
 </script>
