@@ -1,0 +1,153 @@
+// v218 : invocation « cinéma » du Portail des étoiles (plein écran, façon Dokkan)
+// 1. le portail se charge (étoiles aspirées)  2. rayon de lumière de la couleur annoncée + tremblement
+// 3. flash blanc, les étoiles sortent  4. on les touche : elles éclatent et montrent le cadeau
+let ptfxBn = 'perm', ptfxN = 1, ptfxT = [];
+const ptfxRM = () => { try { return reduceMotion(); } catch (e) { return false; } };
+function ptfxClear() { ptfxT.forEach(clearTimeout); ptfxT = []; }
+function ptfxClose() { ptfxClear(); const o = document.getElementById('ptFx'); if (o) o.remove(); try { renderTop(); if (tab === 'village') renderPanel(); } catch (e) {} }
+function ptfxPhase(ov, p) { ov.classList.add(p); }
+ecoPullShow = function (res, bn) {
+  ecoLast = res; if (!res || !res.length) return;
+  ptfxClear(); const old = document.getElementById('ptFx'); if (old) old.remove();
+  try { $('modal').hidden = true; } catch (e) {}
+  ptfxBn = bn; ptfxN = res.length;
+  const ann = x => (x.ann != null ? x.ann : x.r), best = Math.max(...res.map(ann)), multi = res.length > 1;
+  const stream = Array.from({ length: 28 }, (_, i) => `<i style="--a:${Math.round(i * 360 / 28 + Math.random() * 8)}deg;--d:${(Math.random() * 1.2).toFixed(2)}s;--l:${110 + Math.round(Math.random() * 90)}px"></i>`).join('');
+  const title = bn === 'ev' && ecoActive() ? esc(ecoActive().label) : bn === 'fam' ? 'Portail des familiers' : 'Portail des objets';
+  const ov = document.createElement('div');
+  ov.id = 'ptFx'; ov.className = `ptfx${multi ? ' multi' : ''}`; ov.style.setProperty('--bc', ECO_CAPC[best]);
+  ov.innerHTML = `<div class="ptfx-bg"></div><div class="ptfx-stream">${stream}</div><span class="ptfx-kick">${title}</span>
+<div class="ptfx-beam"></div><div class="ptfx-gate">${ecoMachineSVG(true)}</div><div class="ptfx-flash"></div>
+<div class="ptfx-orbs">${res.map((x, i) => `<div class="ptfx-slot" style="--i:${i}"><button class="cp-cap ptfx-orb r${ann(x)}" data-eco-open="${i}" style="--rc:${RARC[ann(x)]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[ann(x)])}</button></div>`).join('')}</div>
+<p class="ptfx-hint">${multi ? 'Touchez les étoiles !' : 'Touchez l’étoile !'}</p>
+<div class="ptfx-acts">${multi ? '<button class="btn gold" data-ptfx-all="1">Tout ouvrir</button>' : ''}</div>
+<div class="ptfx-end" hidden><button class="btn cream" data-ptfx-close="1">Fermer</button><button class="btn green" data-ptfx-again="1">Encore ! <small>${ECO_TICKET}${ecoPullCost(ptfxN)}</small></button></div>
+<button class="ptfx-skip" data-ptfx-skip="1">Passer ›</button>`;
+  document.body.appendChild(ov);
+  const rm = ptfxRM();
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p1'), 30));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p2'), rm ? 60 : 1300));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p3'), rm ? 90 : 2300));
+};
+function ptfxSkip() { const ov = document.getElementById('ptFx'); if (!ov) return; ptfxClear(); ['p1', 'p2', 'p3'].forEach(p => ov.classList.add(p)); ov.classList.add('fast'); }
+function ptfxDoneCheck(ov) {
+  if (ov.classList.contains('done') || ov.querySelectorAll('.ptfx-orb:not(.open)').length) return;
+  ov.classList.add('done'); ov.querySelector('.ptfx-end').hidden = false;
+  if (ov.classList.contains('multi') && ecoLast.some(y => y.dup && y.dup.mode === 'awk')) ov.querySelector('.ptfx-end').insertAdjacentHTML('beforebegin', '<p class="ptfx-tip">⬆ = éveil de l’espèce · touchez-le pour prendre des 🏅 à la place</p>');
+  const ag = ov.querySelector('[data-ptfx-again]'); if (ag && stonesN() < ecoPullCost(ptfxN)) ag.hidden = true;
+  if (ecoLast.some(y => y.r >= 3) && typeof confetti === 'function') confetti(ecoLast.some(y => y.r >= 4));
+}
+// carte compacte du ×10 : un dessin, un nom court, la couleur de rareté. Doublon : on touche la pastille pour changer.
+function ptfxMini(x, i) {
+  const it = x.it || { name: '?' };
+  let ic = '', nm = it.name, chip = '';
+  if (x.dup) { try { ic = drawChar({ sp: x.dup.sp }, null, 'rire', 'pfm' + uidGen()); } catch (e) {} nm = spName(x.dup.sp); chip = x.dup.mode === 'awk' ? `<button class="pfm-chip" data-eco-dup="${i}">⬆ ★${x.dup.lv}</button>` : `<span class="pfm-chip med">🏅+${x.dup.med}</span>`; }
+  else if (x.egg) { try { ic = drawEgg(x.egg.sp, x.egg.genes, 0, 'pfe' + uidGen()); } catch (e) {} nm = spName(x.egg.sp); chip = `<span class="pfm-chip egg">🥚</span>`; }
+  else { try { ic = itemIcon(it); } catch (e) {} }
+  return `<div class="pfm r${x.r}" style="--rc:${RARC[x.r]}"><span class="pfm-i">${ic}</span><b>${esc(nm)}</b>${chip}</div>`;
+}
+ecoOpenCap = function (btn, i) {
+  const x = ecoLast && ecoLast[i], ov = document.getElementById('ptFx');
+  if (!x || !ov || btn.classList.contains('open') || btn.dataset.up === '1') return;
+  if (!ov.classList.contains('p3')) ptfxSkip();
+  const rm = ptfxRM();
+  if (x.ann != null && x.ann < x.r && !btn.dataset.up) {
+    btn.dataset.up = '1'; btn.classList.add('rise');
+    ptfxT.push(setTimeout(() => { btn.classList.remove('r' + x.ann); btn.classList.add('r' + x.r); btn.style.setProperty('--rc', RARC[x.r]); btn.innerHTML = ecoCapsuleSVG(ECO_CAPC[x.r]) + '<span class="cp-up">Ça monte !</span>'; ov.style.setProperty('--bc', ECO_CAPC[x.r]); ov.classList.add('upflash'); }, rm ? 0 : 450));
+    ptfxT.push(setTimeout(() => { btn.dataset.up = '2'; btn.classList.remove('rise'); ov.classList.remove('upflash'); ecoOpenCap(btn, i); }, rm ? 200 : 1500));
+    return;
+  }
+  btn.classList.add('open'); btn.disabled = true;
+  const slot = btn.parentElement;
+  slot.insertAdjacentHTML('beforeend', `<span class="ptfx-burst" style="--rc:${RARC[x.r]}">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg"></i>`).join('')}</span>`);
+  ptfxT.push(setTimeout(() => {
+    slot.innerHTML = `${x.r >= 3 ? `<span class="ptfx-rays r${x.r}"></span>` : ''}${ov.classList.contains('multi') ? ptfxMini(x, i) : ecoPrizeCard(x, 0)}${!ov.classList.contains('multi') && x.r >= 3 ? `<span class="hbig r${x.r}">${x.r >= 4 ? 'Légendaire !' : 'Épique !'}</span>` : ''}`;
+    slot.classList.add('shown', 'r' + x.r);
+    ptfxDoneCheck(ov);
+  }, rm ? 20 : 380));
+};
+document.addEventListener('click', ev => {
+  const el = ev.target.closest && ev.target.closest('button'); if (!el || !el.closest('#ptFx')) return;
+  const d = el.dataset;
+  if (d.ecoDup !== undefined && el.classList.contains('pfm-chip')) { ev.stopPropagation(); const k = +d.ecoDup, x = ecoLast && ecoLast[k], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); el.closest('.pfm').outerHTML = ptfxMini(x, k); } return; }
+  if (d.ptfxSkip) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); if (ov && ov.classList.contains('p3')) { ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), k * 90)); } else ptfxSkip(); return; }
+  if (d.ptfxAll) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), (ptfxRM() ? 0 : 160) * k)); return; }
+  if (d.ptfxClose) { ev.stopPropagation(); ptfxClose(); return; }
+  if (d.ptfxAgain) { ev.stopPropagation(); ptfxClose(); ecoBanner = ptfxBn; ecoDoPull(String(ptfxN)); return; }
+}, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('ptFx')) ptfxClose(); });
+(() => {
+  const st = document.createElement('style');
+  st.textContent = `
+#ptFx{position:fixed;inset:0;z-index:12000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--display)}
+.ptfx-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#4a3f9e 0,#231a5c 38%,#0b0820 80%);opacity:0;transition:opacity .35s}
+.ptfx.p1 .ptfx-bg{opacity:1}
+.ptfx-kick{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;font:800 13px var(--display);letter-spacing:.14em;text-transform:uppercase;color:#d9d2ff;opacity:0;transition:opacity .4s .2s}
+.ptfx.p1 .ptfx-kick{opacity:1}
+.ptfx-stream{position:absolute;left:50%;top:42%;width:0;height:0}
+.ptfx-stream i{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff,0 0 14px var(--bc);opacity:0}
+.ptfx.p1:not(.p3) .ptfx-stream i{animation:ptfxIn 1s ease-in var(--d) infinite}
+@keyframes ptfxIn{0%{opacity:0;transform:rotate(var(--a)) translateX(calc(var(--l) * 1.6)) scale(1.4)}20%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(0) scale(.3)}}
+.ptfx-gate{position:absolute;left:50%;top:42%;width:210px;transform:translate(-50%,-50%) scale(.4);opacity:0;transition:transform .7s cubic-bezier(.3,1.5,.5,1),opacity .4s;filter:drop-shadow(0 0 30px var(--bc))}
+.ptfx-gate svg{width:100%;height:auto;display:block}
+.ptfx.p1 .ptfx-gate{transform:translate(-50%,-50%) scale(1);opacity:1}
+.ptfx.p2:not(.p3) .ptfx-gate{animation:ptfxShake .12s linear infinite;filter:drop-shadow(0 0 50px var(--bc)) brightness(1.3)}
+.ptfx.p3 .ptfx-gate{transform:translate(-50%,-50%) scale(.75);opacity:.25;transition:all .6s}
+.ptfx.multi.p3 .ptfx-gate{opacity:0}
+@keyframes ptfxShake{0%{margin-left:-3px}25%{margin-top:2px}50%{margin-left:3px}75%{margin-top:-2px}100%{margin-left:0}}
+.ptfx-beam{position:absolute;left:50%;top:-10%;bottom:-10%;width:40px;transform:translateX(-50%) scaleX(0);background:linear-gradient(90deg,transparent,var(--bc) 30%,#fff 50%,var(--bc) 70%,transparent);opacity:0;filter:blur(2px)}
+.ptfx.p2 .ptfx-beam{animation:ptfxBeam 1.1s ease-out forwards}
+@keyframes ptfxBeam{0%{opacity:0;transform:translateX(-50%) scaleX(0)}30%{opacity:1;transform:translateX(-50%) scaleX(1.6)}100%{opacity:0;transform:translateX(-50%) scaleX(5)}}
+.ptfx-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.ptfx.p3:not(.fast) .ptfx-flash{animation:ptfxFlash .7s ease-out}
+.ptfx.upflash .ptfx-flash{animation:ptfxFlash .5s ease-out}
+@keyframes ptfxFlash{0%{opacity:0}15%{opacity:.95}100%{opacity:0}}
+.ptfx-orbs{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 8px;width:min(360px,94vw);min-height:220px;margin-top:40px;visibility:hidden}
+.ptfx.p3 .ptfx-orbs{visibility:visible}
+.ptfx-slot{position:relative;display:grid;place-items:center;width:150px;min-height:150px}
+.ptfx.multi .ptfx-slot{width:62px;min-height:84px}
+.ptfx .ptfx-orb{opacity:0;animation:none;width:130px;height:130px}
+.ptfx.multi .ptfx-orb{width:58px;height:58px}
+.ptfx.p3 .ptfx-orb{animation:ptfxOut .6s cubic-bezier(.3,1.6,.5,1) calc(var(--i) * .08s) forwards}
+.ptfx.p3.fast .ptfx-orb{animation-duration:.25s;animation-delay:0s}
+.ptfx .ptfx-orb:not(.open):not(.rise) .cp-svg{animation:cpWob 1.4s ease-in-out .8s infinite}
+@keyframes ptfxOut{0%{opacity:0;transform:translateY(-90px) scale(.1)}100%{opacity:1;transform:none}}
+.ptfx .ptfx-orb.rise{opacity:1;animation:cpRise 1s ease-in-out!important}
+.ptfx-burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.ptfx-burst i{position:absolute;width:9px;height:9px;margin:-4px;border-radius:50%;background:var(--rc);box-shadow:0 0 10px var(--rc),0 0 4px #fff;animation:ptfxBurst .55s ease-out forwards}
+.ptfx-burst i:nth-child(odd){background:#fff}
+@keyframes ptfxBurst{from{transform:rotate(var(--a)) translateX(0) scale(1.2);opacity:1}to{transform:rotate(var(--a)) translateX(80px) scale(.2);opacity:0}}
+.ptfx-slot.shown{flex-direction:column}
+.ptfx-slot .hcard{z-index:1;color:var(--ink);animation:ptfxCard .45s cubic-bezier(.3,1.6,.5,1) both}
+.ptfx:not(.multi) .ptfx-slot .hcard{width:170px;padding:14px 8px 10px}
+.ptfx:not(.multi) .ptfx-slot .hcard .hico{width:92px;height:92px}
+.ptfx:not(.multi) .ptfx-slot{width:200px}
+.pfm{position:relative;z-index:1;width:62px;display:flex;flex-direction:column;align-items:center;gap:2px;animation:ptfxCard .45s cubic-bezier(.3,1.6,.5,1) both}
+.pfm-i{width:54px;height:54px;border-radius:16px;background:#fff;border:3px solid var(--rc);box-shadow:0 0 12px var(--rc);display:grid;place-items:center;padding:4px;box-sizing:border-box}
+.pfm-i svg{width:100%;height:100%}
+.pfm b{font:700 10px/1.1 var(--display);color:#fff;text-align:center;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfm-chip{position:absolute;top:-6px;right:-4px;font:800 10px var(--display);background:#ffe08a;color:#5b3d00;border:1.5px solid #5b3d00;border-radius:99px;padding:1px 5px;cursor:pointer}
+.pfm-chip.med{background:#fff6dc}.pfm-chip.egg{background:#fff;border-color:var(--rc);padding:0 3px}
+.ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
+.ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
+.ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
+.ptfx.multi .ptfx-slot .hcard b{font-size:9.5px;min-height:0}
+.ptfx.multi .ptfx-slot .hcard .hr,.ptfx.multi .ptfx-slot .hcard .hed{font-size:8.5px}
+.ptfx.multi .ptfx-slot .hcard .btn{font-size:9px;padding:2px 4px}
+.ptfx.multi .ptfx-slot .hcard .hdup{font-size:9px}
+.ptfx-slot .hbig{margin-top:8px;z-index:1}
+@keyframes ptfxCard{from{opacity:0;transform:scale(.3) rotate(-8deg)}to{opacity:1;transform:none}}
+.ptfx-rays{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px;border-radius:50%;z-index:0;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc,#b58ce8) 70%,transparent) 0 9deg,transparent 9deg 24deg);animation:rays 6s linear infinite;-webkit-mask:radial-gradient(circle,#000 25%,transparent 70%);mask:radial-gradient(circle,#000 25%,transparent 70%)}
+.ptfx-rays.r3{--rc:#b58ce8}.ptfx-rays.r4{--rc:#f2c14e}
+.ptfx.multi .ptfx-rays{width:110px;height:110px;margin:-55px}
+.ptfx-hint{position:relative;z-index:2;margin:18px 0 0;font:800 18px var(--display);color:#fff;text-shadow:0 0 12px var(--bc);opacity:0}
+.ptfx.p3:not(.done) .ptfx-hint{opacity:1;animation:pulse .8s ease-in-out infinite alternate}
+.ptfx-acts,.ptfx-end{position:relative;z-index:2;display:flex;gap:10px;margin-top:14px;min-height:46px}
+.ptfx-acts{opacity:0}.ptfx.p3:not(.done) .ptfx-acts{opacity:1}.ptfx.done .ptfx-acts{display:none}
+.ptfx-end .btn{min-width:120px}
+.ptfx-skip{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:3;background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:99px;padding:6px 14px;font:700 13px var(--display);cursor:pointer}
+.ptfx.done .ptfx-skip{display:none}
+@media (prefers-reduced-motion:reduce){#ptFx *{animation-duration:.01s!important;animation-iteration-count:1!important}}
+`;
+  document.head.appendChild(st);
+})();
