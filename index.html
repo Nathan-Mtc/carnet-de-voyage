@@ -17329,7 +17329,7 @@ function ecoState() {
   // v214 : Portail des étoiles. Les anciens tickets sont convertis une fois pour toutes en pierres d'étoile.
   if (E.tickets > 0 && !E.inPull) { const v = E.tickets * ECO_STAR1; E.tickets = 0; E.convT = (E.convT || 0) + v; S.stones = (typeof S.stones === 'number' && isFinite(S.stones) ? S.stones : 0) + v; }
   if (!E.pity || typeof E.pity !== 'object') E.pity = {};
-  if (!E.step || typeof E.step !== 'object') E.step = {}; if (!E.awk || typeof E.awk !== 'object') E.awk = {}; if (typeof E.med !== 'number' || !isFinite(E.med)) E.med = 0;
+  if (!E.step || typeof E.step !== 'object') E.step = {}; if (!E.forms || typeof E.forms !== 'object') E.forms = {}; if (!E.awk || typeof E.awk !== 'object') E.awk = {}; if (typeof E.med !== 'number' || !isFinite(E.med)) E.med = 0;
   for (const b of ['perm', 'ev', 'fam']) { const p = E.pity[b]; if (!p || typeof p !== 'object') E.pity[b] = { e: 0, l: 0, n: 0 }; else for (const k of ['e', 'l', 'n']) if (typeof p[k] !== 'number') p[k] = 0; }
   if (typeof E.lux !== 'number') E.lux = 0;
   if (!E.evs || typeof E.evs !== 'object') E.evs = {};
@@ -17764,7 +17764,9 @@ function ecoGive(bn, r, opt = {}) {
       out.it = { name: spName(sp), rarity: r }; return out;
     }
     const genes = ecoFamGenes(sp, r);
-    const e = ecoEgg(sp, genes, r, { how: 'machine', place: 'Portail des familiers' }); if (e && opt.paid) e.paid = opt.paid;
+    // v221 : un œuf Épique ou Légendaire éclot sous vos yeux : il est prêt tout de suite au refuge
+    const e = ecoEgg(sp, genes, r, { how: 'machine', place: 'Portail des familiers' }, r >= 3 ? 1 : 0); if (e && opt.paid) e.paid = opt.paid;
+    { const F = ecoState().forms; F[sp] = F[sp] || {}; F[sp][r >= 4 ? 'b' : r === 3 ? 'e' : 'n'] = 1; }
     const nm = spName(sp).toLowerCase(), de = /^[aeiouyéèêh]/.test(nm) ? 'd’' : 'de ';
     out.egg = { sp, genes }; out.it = { name: `${r >= 4 ? 'Œuf brillant' : r === 3 ? 'Œuf étoilé' : 'Œuf'} ${de}${nm}`, rarity: r };
   } else if (p.egg != null) {
@@ -18160,8 +18162,9 @@ function ecoRenderMachine(box) {
   const tw = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 53) % 100}%;top:${(i * 37) % 90}%;--d:${(i * 0.31).toFixed(2)}s"></i>`).join('');
   let star = '', kick = '', title = '', badge = '';
   if (bn === 'fam' && ft) {
-    star = `<div class="pt-pet">${(() => { try { return drawChar({ sp: ft }, null, 'rire', 'ptp' + uid); } catch (e) { return ''; } })()}</div>`;
-    kick = `✦ Vedette · encore ${ecoFeatDays()} j`; title = esc(spName(ft)); badge = `30 % des œufs`;
+    const shiny = (() => { try { return drawChar({ sp: ft, genes: ecoPalGenes(ft, 'capsule_or', 'etoiles', 'brillant', 'or') }, null, 'rire', 'pts' + uid); } catch (e) { return ''; } })();
+    star = `<div class="pt-pet"><span class="pt-pn">${(() => { try { return drawChar({ sp: ft }, null, 'rire', 'ptp' + uid); } catch (e) { return ''; } })()}</span><span class="pt-ps">${shiny}</span><span class="pt-pslab">✨ Version brillante</span></div>`;
+    const fd = ecoFeatDays(); kick = fd <= 2 ? `<span class="pt-hurry">${fd <= 1 ? 'Dernier jour !' : 'Plus que 2 jours !'}</span>` : `✦ Vedette · encore ${fd} j`; title = esc(spName(ft)); badge = `30 % des œufs`;
   } else if (bn === 'ev' && occ) {
     star = `<div class="pt-floats one">${ecoIconSVG(occ.E)}</div>`;
     kick = `Événement · jusqu’au ${ecoDate(occ.e)}`; title = esc(occ.label); badge = `Œuf scintillant ${esc(occ.E.egg.pal)}`;
@@ -18171,7 +18174,7 @@ function ecoRenderMachine(box) {
     kick = 'Portail des objets'; title = 'Tenues et déco étoilées'; badge = `Légendaire : ${esc(fl[0] ? fl[0][0] : '')}`;
   }
   h += `<div class="pt-hero ${bn}"><div class="pt-rays"></div><div class="pt-tw">${tw}</div><div class="pt-gate">${ecoMachineSVG(false)}</div>${star}
-  <div class="pt-top"><span class="pt-wal">${ECO_TICKET}<b>${stonesN()}</b></span>${bn === 'fam' || E.med ? `<button class="pt-wal pt-medb" data-eco-shop="1">🏅<b>${E.med}</b><small>Boutique</small></button>` : ''}</div>
+  <div class="pt-top"><span class="pt-wal">${ECO_TICKET}<b>${stonesN()}</b></span>${bn === 'fam' || E.med ? `<button class="pt-wal pt-medb" data-eco-shop="1">🏅<b>${E.med}</b><small>Boutique</small></button>` : ''}${bn === 'fam' ? (() => { const [n, t] = ecoAlbumCount(); return `<button class="pt-wal pt-medb" data-eco-album="1">📖<b>${n}</b><small>/${t}</small></button>`; })() : ''}</div>
   <div class="pt-cap"><span class="pt-kick">${kick}</span><b>${title}</b><span class="pt-badge">${badge}</span></div></div>`;
   h += ecoStripHTML(bn, occ);
   // paliers des ×10 (une frise, pas de texte)
@@ -18266,6 +18269,24 @@ function ecoTileShow(i) {
   else if (t.k === 'egg') { art = ecoEggIcon(t.r); sub = t.sub; }
   else { try { art = itemIcon(t.it); } catch (e) {} sub = t.it.cat === 'v' ? 'Tenue pour vos compagnons' : t.it.cat === 'd' ? 'Décoration pour le foyer' : ''; if (/^Recette/.test(t.nm)) sub = 'Recette : vous le fabriquez à l’atelier'; }
   showModal(`<div class="pt-detail" style="--rc:${RARC[t.r]}"><span class="pt-dart">${art}</span><b>${esc(t.nm)}</b>${t.k === 'sp' ? '' : `<span class="pt-drar">${RARITY[t.r]}</span>`}<p>${esc(sub)}</p>${t.pct ? `<span class="pt-dpct">${t.pct}</span>` : ''}<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`);
+}
+// v221 : album des formes (normal, étoilé, brillant) de chaque espèce du Portail
+function ecoFormsOf(sp) {
+  const F = Object.assign({}, ecoState().forms[sp] || {});
+  try { for (const k in (S.comps || {})) { const c = S.comps[k]; if (!c || c.sp !== sp) continue; const p = c.genes && c.genes.pal; if (p === 'capsule_or') F.b = 1; else if (p === 'capsule') F.e = 1; else F.n = 1; } } catch (e) {}
+  if (ecoOwnedSp().includes(sp)) F.n = 1;
+  return F;
+}
+function ecoAlbumCount() { const L = ecoFamSp(); let n = 0; for (const sp of L) { const F = ecoFormsOf(sp); n += (F.n ? 1 : 0) + (F.e ? 1 : 0) + (F.b ? 1 : 0); } return [n, L.length * 3]; }
+function ecoAlbumHTML() {
+  const L = ecoFamSp(), [n, t] = ecoAlbumCount(), uid = uidGen();
+  const G = { n: null, e: ['capsule', 'coeurs', 'none', 'def'], b: ['capsule_or', 'etoiles', 'brillant', 'or'] };
+  let h = `<div class="pt-album"><span class="eco-kick">Portail des familiers</span><h2>Album des formes</h2><div class="pt-albn"><span><b>${n}</b> / ${t} formes</span><div class="pt-albbar"><i style="width:${(n / t * 100).toFixed(0)}%"></i></div></div><div class="pt-albh"><span></span><span>Normal</span><span style="color:${RARC[3]}">Étoilé</span><span style="color:${RARC[4]}">Brillant</span></div>`;
+  for (const sp of L) {
+    const F = ecoFormsOf(sp);
+    h += `<div class="pt-albr"><b>${esc(spName(sp))}</b>${['n', 'e', 'b'].map((k, j) => { let art = ''; try { art = drawChar(G[k] ? { sp, genes: ecoPalGenes(sp, ...G[k]) } : { sp }, null, F[k] ? 'rire' : 'content', 'alb' + sp + k + uid); } catch (e) {} return `<span class="pt-albc ${F[k] ? 'got' : 'no'} f${k}" style="--rc:${RARC[[1, 3, 4][j]]}">${art}${F[k] ? '' : '<em>?</em>'}</span>`; }).join('')}</div>`;
+  }
+  return h + `<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`;
 }
 function ecoInfoHTML() {
   const bn = ecoBanner === 'ev' && ecoActive() ? 'ev' : ecoBanner === 'fam' ? 'fam' : 'perm', occ = ecoActive(), P = ecoState().pity[bn];
@@ -18491,6 +18512,7 @@ document.addEventListener('click', ev => {
   if (d.ecoDup !== undefined) { const x = ecoLast && ecoLast[+d.ecoDup], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); const c = el.closest('.hcard'); if (c) c.outerHTML = ecoPrizeCard(x, 0); if (tab === 'village') renderPanel(); } return; }
   if (d.ecoShop) { showModal(ecoShopHTML()); return; }
   if (d.ecoInfo) { showModal(ecoInfoHTML()); return; }
+  if (d.ecoAlbum) { showModal(ecoAlbumHTML()); return; }
   if (d.ecoMsp) { ecoMedSp = d.ecoMsp; showModal(ecoShopHTML()); return; }
   if (d.ecoMbuy) { ecoMedBuy(d.ecoMbuy); return; }
   if (d.ecoOpenall) { const st = el.closest('.cp-stage'); st.querySelectorAll('.cp-cap:not(.open)').forEach((b, i) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), reduceMotion() ? 0 : i * 160)); return; }
@@ -18836,6 +18858,27 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .pt-detail p{margin:2px 0;color:var(--ink2);font-size:13.5px}
 .pt-dpct{font:800 13px var(--display);background:#efeaff;color:#6f5fc9;border-radius:99px;padding:3px 12px}
 .cm-recy{display:flex;flex-direction:column;gap:8px;text-align:left}.cm-recy h2{margin:0}
+.pt-pet>span{position:absolute;inset:0;display:block}.pt-pet>span svg{width:100%;height:100%}
+.pt-ps{opacity:0;animation:ptShinyB 7s ease-in-out infinite}
+.pt-pn{animation:ptShinyA 7s ease-in-out infinite}
+.pt-pslab{inset:auto!important;left:50%!important;top:-6px;transform:translateX(-50%);white-space:nowrap;font:800 11px var(--display);color:#3a2a00;background:linear-gradient(90deg,#ffe08a,#fff6c8,#ffe08a);border-radius:99px;padding:2px 8px;opacity:0;animation:ptShinyB 7s ease-in-out infinite}
+@keyframes ptShinyA{0%,62%,96%,100%{opacity:1}68%,90%{opacity:0}}
+@keyframes ptShinyB{0%,62%,96%,100%{opacity:0;filter:brightness(1)}66%{opacity:1;filter:brightness(2.2)}70%,90%{opacity:1;filter:brightness(1)}}
+.pt-hurry{color:#fff;background:#d0453f;border-radius:99px;padding:1px 9px;animation:pulse .6s ease-in-out infinite alternate;display:inline-block}
+.pt-album{display:flex;flex-direction:column;gap:6px;max-height:78vh;overflow:auto}
+.pt-album h2{margin:0;text-align:center}
+.pt-albn{align-self:center;width:70%;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 13px var(--display)}
+.pt-albn b{font-size:18px}
+.pt-albbar{width:100%;height:10px;border-radius:99px;background:#efe6d3;overflow:hidden}.pt-albbar i{display:block;height:100%;background:linear-gradient(90deg,#c9b8ff,#f2c14e);border-radius:99px}
+.pt-albh,.pt-albr{display:grid;grid-template-columns:84px repeat(3,1fr);gap:6px;align-items:center}
+.pt-albh span{text-align:center;font:800 11.5px var(--display);color:var(--ink2)}
+.pt-albr b{font:800 12.5px var(--display)}
+.pt-albc{position:relative;aspect-ratio:1;border-radius:14px;border:2.5px solid var(--rc);background:#fff;display:grid;place-items:center;overflow:hidden}
+.pt-albc svg{width:94%;height:94%}
+.pt-albc.no{background:#f1ece2;border-style:dashed}
+.pt-albc.no svg{filter:brightness(0);opacity:.18}
+.pt-albc.no em{position:absolute;font:800 20px var(--display);font-style:normal;color:#b5a891}
+.pt-albc.got.fb{box-shadow:0 0 12px #f2c14e}
 @media (prefers-reduced-motion:reduce){.cp-cap,.cp-cap.mini{animation:none;opacity:1}.cp-cap .cp-svg,.cp-cap::after,.cp-cap::before{animation:none!important}.cm-svg.run .cm-crank,.cm-svg.run .cm-caps,.tr-side,.tr-verd,.tr-res,.tr-ok{animation:none}}
 `;
   document.head.appendChild(st);
@@ -46252,9 +46295,33 @@ function ptfxMini(x, i) {
   else { try { ic = itemIcon(it); } catch (e) {} }
   return `<div class="pfm r${x.r}" style="--rc:${RARC[x.r]}"><span class="pfm-i">${ic}</span><b>${esc(nm)}</b>${chip}</div>`;
 }
+// v221 : éclosion en direct (œuf Épique / Légendaire) et pluie d'étoiles dorées (Légendaire)
+function ptfxGold(ov, title) {
+  if (ov.classList.contains('gold')) return;
+  ov.classList.add('gold');
+  const rain = document.createElement('div'); rain.className = 'ptfx-rain';
+  rain.innerHTML = Array.from({ length: 36 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 2.4).toFixed(2)}s;--t:${(2 + Math.random() * 1.6).toFixed(2)}s;--s:${(0.6 + Math.random() * 0.9).toFixed(2)}"></i>`).join('');
+  ov.insertBefore(rain, ov.querySelector('.ptfx-orbs'));
+  if (title) ov.insertAdjacentHTML('beforeend', `<div class="ptfx-gtitle"><small>Légendaire</small><b>${esc(title)}</b></div>`);
+}
+function ptfxHatch(ov, x, done) {
+  const rm = ptfxRM(), L = document.createElement('div'), uid = 'pfh' + uidGen(), egg = c => { try { return drawEgg(x.egg.sp, x.egg.genes, c, uid + c); } catch (e) { return ''; } };
+  L.className = `ptfx-hatch r${x.r}`; L._done = done;
+  L.innerHTML = `<span class="ptfx-hrays"></span><div class="ptfx-egg shk">${egg(0)}</div><p class="ptfx-htx">Il bouge…</p>`;
+  ov.appendChild(L);
+  const eg = L.querySelector('.ptfx-egg'), tx = L.querySelector('.ptfx-htx');
+  ['Il bouge…', 'Ça craque !', 'Le voilà !'].forEach((t, j) => ptfxT.push(setTimeout(() => { eg.innerHTML = egg(j + 1); eg.classList.remove('shk'); void eg.offsetWidth; eg.classList.add('shk'); tx.textContent = t; }, rm ? 0 : 700 + j * 700)));
+  ptfxT.push(setTimeout(() => {
+    let pet = ''; try { pet = drawChar({ sp: x.egg.sp, genes: x.egg.genes }, null, 'rire', 'pfp' + uidGen()); } catch (e) {}
+    L.classList.add('out');
+    L.innerHTML = `<span class="ptfx-hrays"></span><div class="ptfx-pet">${pet}<span class="ptfx-bub">Coucou !</span></div><b class="ptfx-hname">${esc(spName(x.egg.sp))}</b><span class="hbig r${x.r}">${x.r >= 4 ? 'Brillant !' : 'Étoilé !'}</span><p class="ptfx-htx sm">Il vous attend au refuge, prêt à éclore.</p><button class="btn gold" data-ptfx-hok="1">Super !</button>`;
+    if (x.r >= 4) ptfxGold(ov); if (typeof confetti === 'function') confetti(x.r >= 4);
+  }, rm ? 60 : 2900));
+}
 ecoOpenCap = function (btn, i) {
   const x = ecoLast && ecoLast[i], ov = document.getElementById('ptFx');
   if (!x || !ov || btn.classList.contains('open') || btn.dataset.up === '1') return;
+  if (ov.querySelector('.ptfx-hatch')) { ptfxT.push(setTimeout(() => ecoOpenCap(btn, i), 500)); return; }
   if (!ov.classList.contains('p3')) ptfxSkip();
   const rm = ptfxRM();
   if (x.ann != null && x.ann < x.r && !btn.dataset.up) {
@@ -46266,10 +46333,15 @@ ecoOpenCap = function (btn, i) {
   btn.classList.add('open'); btn.disabled = true;
   const slot = btn.parentElement;
   slot.insertAdjacentHTML('beforeend', `<span class="ptfx-burst" style="--rc:${RARC[x.r]}">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg"></i>`).join('')}</span>`);
-  ptfxT.push(setTimeout(() => {
-    slot.innerHTML = `${x.r >= 3 ? `<span class="ptfx-rays r${x.r}"></span>` : ''}${ov.classList.contains('multi') ? ptfxMini(x, i) : ecoPrizeCard(x, 0)}${!ov.classList.contains('multi') && x.r >= 3 ? `<span class="hbig r${x.r}">${x.r >= 4 ? 'Légendaire !' : 'Épique !'}</span>` : ''}`;
+  const show = () => {
+    slot.innerHTML = `${x.r >= 3 ? `<span class="ptfx-rays r${x.r}"></span>` : ''}${ov.classList.contains('multi') ? ptfxMini(x, i) : ecoPrizeCard(x, 0)}${!ov.classList.contains('multi') && x.r === 3 ? `<span class="hbig r3">Épique !</span>` : ''}`;
     slot.classList.add('shown', 'r' + x.r);
     ptfxDoneCheck(ov);
+  };
+  ptfxT.push(setTimeout(() => {
+    if (x.egg && x.r >= 3) return ptfxHatch(ov, x, show);
+    if (x.r >= 4) ptfxGold(ov, x.it && x.it.name);
+    show();
   }, rm ? 20 : 380));
 };
 document.addEventListener('click', ev => {
@@ -46278,6 +46350,7 @@ document.addEventListener('click', ev => {
   if (d.ecoDup !== undefined && el.classList.contains('pfm-chip')) { ev.stopPropagation(); const k = +d.ecoDup, x = ecoLast && ecoLast[k], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); el.closest('.pfm').outerHTML = ptfxMini(x, k); } return; }
   if (d.ptfxSkip) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); if (ov && ov.classList.contains('p3')) { ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), k * 90)); } else ptfxSkip(); return; }
   if (d.ptfxAll) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), (ptfxRM() ? 0 : 160) * k)); return; }
+  if (d.ptfxHok) { ev.stopPropagation(); const L = el.closest('.ptfx-hatch'); if (L) { const f = L._done; L.remove(); if (f) f(); } return; }
   if (d.ptfxRec) { ev.stopPropagation(); const n = ecoRecycleAll(); el.outerHTML = `<p class="ptfx-tip">${n ? `✓ +${n * ECO_STAR1} pierres d’étoile` : 'Rien à recycler'}</p>`; const ov = document.getElementById('ptFx'), ag = ov && ov.querySelector('[data-ptfx-again]'); if (ag) { ag.hidden = stonesN() < ecoPullCost(ptfxN); } return; }
   if (d.ptfxClose) { ev.stopPropagation(); ptfxClose(); return; }
   if (d.ptfxAgain) { ev.stopPropagation(); ptfxClose(); ecoBanner = ptfxBn; ecoDoPull(String(ptfxN)); return; }
@@ -46337,6 +46410,32 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .pfm-chip.med{background:#fff6dc}.pfm-chip.egg{background:#fff;border-color:var(--rc);padding:0 3px}
 .ptfx-rec{position:relative;z-index:2;margin-top:12px;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#bff0c8,#7fcf9f);color:#1d4a2a;border:2.5px solid #1d4a2a;border-radius:99px;padding:8px 16px;font:800 14px var(--display);cursor:pointer;box-shadow:0 4px 0 #1d4a2a;animation:pulse .9s ease-in-out infinite alternate}
 .ptfx-rec .stone{width:18px;height:18px}
+.ptfx.gold .ptfx-bg{background:radial-gradient(circle at 50% 42%,#fff3c4 0,#f2c14e 30%,#b8761c 65%,#4a2a08 100%);transition:background .6s}
+.ptfx-rain{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.ptfx-rain i{position:absolute;top:-30px;width:calc(18px * var(--s));height:calc(18px * var(--s));background:#fff6c8;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);filter:drop-shadow(0 0 6px #fff);animation:ptfxFall var(--t) linear var(--d) infinite}
+@keyframes ptfxFall{to{transform:translateY(110vh) rotate(360deg)}}
+.ptfx-gtitle{position:absolute;top:64px;left:0;right:0;z-index:3;text-align:center;pointer-events:none;animation:ptfxCard .6s cubic-bezier(.3,1.6,.5,1) both}
+.ptfx-gtitle small{display:block;font:800 14px var(--display);letter-spacing:.3em;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #8a5a10}
+.ptfx-gtitle b{display:block;font:800 30px/1.1 var(--display);padding:0 16px;background:linear-gradient(100deg,#fff6c8 20%,#fff 40%,#f2c14e 55%,#fff6c8 80%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #8a5a10);animation:ptfxShim 1.8s linear infinite}
+@keyframes ptfxShim{to{background-position:-200% 0}}
+.ptfx-hatch{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 45%,rgba(60,40,140,.6),rgba(8,5,30,.92))}
+.ptfx:has(.ptfx-hatch) .ptfx-hint,.ptfx:has(.ptfx-hatch) .ptfx-acts,.ptfx:has(.ptfx-hatch) .ptfx-skip,.ptfx:has(.ptfx-hatch) .ptfx-gtitle{visibility:hidden}
+.ptfx.gold .ptfx-hatch{background:radial-gradient(circle at 50% 45%,rgba(255,220,120,.35),rgba(60,30,5,.85))}
+.ptfx-hrays{position:absolute;left:50%;top:44%;width:520px;height:520px;margin:-260px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(181,140,232,.45) 0 9deg,transparent 9deg 24deg);animation:rays 7s linear infinite;-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%)}
+.ptfx-hatch.r4 .ptfx-hrays{background:repeating-conic-gradient(from 0deg,rgba(242,193,78,.6) 0 9deg,transparent 9deg 24deg)}
+.ptfx-egg{position:relative;width:150px;height:170px;filter:drop-shadow(0 0 24px #fff)}
+.ptfx-egg svg{width:100%;height:100%}
+.ptfx-egg.shk{animation:ptfxEgg .5s ease-in-out}
+@keyframes ptfxEgg{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg) scale(1.05)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg) scale(1.08)}80%{transform:rotate(5deg)}}
+.ptfx-htx{position:relative;margin:0;font:800 22px var(--display);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.ptfx-htx.sm{font-size:14px;font-weight:700;opacity:.9}
+.ptfx-pet{position:relative;width:200px;height:200px;animation:ptfxPop .7s cubic-bezier(.3,1.7,.5,1) both,ptBob2 2s ease-in-out .7s infinite;filter:drop-shadow(0 0 20px rgba(255,255,255,.8))}
+.ptfx-pet svg{width:100%;height:100%}
+@keyframes ptfxPop{from{transform:scale(0) translateY(60px)}to{transform:none}}
+@keyframes ptBob2{50%{transform:translateY(-8px)}}
+.ptfx-bub{position:absolute;top:2px;right:-14px;background:#fff;color:var(--ink);font:800 14px var(--display);border:2.5px solid var(--ink);border-radius:14px;padding:3px 9px;animation:ptfxPop .5s cubic-bezier(.3,1.7,.5,1) .5s both}
+.ptfx-hname{position:relative;font:800 30px var(--display);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.ptfx-hatch .hbig,.ptfx-hatch .btn{position:relative}
 .ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
 .ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
 .ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
@@ -46387,6 +46486,20 @@ if (typeof renderBag === 'function') renderBag = (orig => function (box) {
   }
   requestAnimationFrame(step);
 })();
+
+// v221 : l'onglet Foyer et l'onglet Portail brillent doucement quand on a de quoi faire un ×10
+function ptReadyMark() {
+  try {
+    const on = ecoOn() && stonesN() >= ECO_STAR10;
+    document.querySelectorAll('[data-nav="village"],[data-sub="machine"]').forEach(b => b.classList.toggle('pt-ready', on));
+  } catch (e) {}
+}
+renderNav = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderNav);
+renderPanel = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderPanel);
+renderTop = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderTop);
+(() => { const st = document.createElement('style'); st.textContent = `.pt-ready{position:relative}.pt-ready::after{content:"";position:absolute;inset:2px;border-radius:14px;pointer-events:none;box-shadow:0 0 0 2px #f2c14e,0 0 14px 2px rgba(242,193,78,.8);animation:ptReady 1.8s ease-in-out infinite}@keyframes ptReady{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.pt-ready::after{animation:none}}`; document.head.appendChild(st); })();
+setTimeout(ptReadyMark, 1500);
+window.__ptfx = { show: (r, b) => ecoPullShow(r, b), mark: ptReadyMark };
 
 })();
 </script>

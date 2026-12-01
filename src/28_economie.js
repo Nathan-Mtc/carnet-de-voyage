@@ -27,7 +27,7 @@ function ecoState() {
   // v214 : Portail des étoiles. Les anciens tickets sont convertis une fois pour toutes en pierres d'étoile.
   if (E.tickets > 0 && !E.inPull) { const v = E.tickets * ECO_STAR1; E.tickets = 0; E.convT = (E.convT || 0) + v; S.stones = (typeof S.stones === 'number' && isFinite(S.stones) ? S.stones : 0) + v; }
   if (!E.pity || typeof E.pity !== 'object') E.pity = {};
-  if (!E.step || typeof E.step !== 'object') E.step = {}; if (!E.awk || typeof E.awk !== 'object') E.awk = {}; if (typeof E.med !== 'number' || !isFinite(E.med)) E.med = 0;
+  if (!E.step || typeof E.step !== 'object') E.step = {}; if (!E.forms || typeof E.forms !== 'object') E.forms = {}; if (!E.awk || typeof E.awk !== 'object') E.awk = {}; if (typeof E.med !== 'number' || !isFinite(E.med)) E.med = 0;
   for (const b of ['perm', 'ev', 'fam']) { const p = E.pity[b]; if (!p || typeof p !== 'object') E.pity[b] = { e: 0, l: 0, n: 0 }; else for (const k of ['e', 'l', 'n']) if (typeof p[k] !== 'number') p[k] = 0; }
   if (typeof E.lux !== 'number') E.lux = 0;
   if (!E.evs || typeof E.evs !== 'object') E.evs = {};
@@ -462,7 +462,9 @@ function ecoGive(bn, r, opt = {}) {
       out.it = { name: spName(sp), rarity: r }; return out;
     }
     const genes = ecoFamGenes(sp, r);
-    const e = ecoEgg(sp, genes, r, { how: 'machine', place: 'Portail des familiers' }); if (e && opt.paid) e.paid = opt.paid;
+    // v221 : un œuf Épique ou Légendaire éclot sous vos yeux : il est prêt tout de suite au refuge
+    const e = ecoEgg(sp, genes, r, { how: 'machine', place: 'Portail des familiers' }, r >= 3 ? 1 : 0); if (e && opt.paid) e.paid = opt.paid;
+    { const F = ecoState().forms; F[sp] = F[sp] || {}; F[sp][r >= 4 ? 'b' : r === 3 ? 'e' : 'n'] = 1; }
     const nm = spName(sp).toLowerCase(), de = /^[aeiouyéèêh]/.test(nm) ? 'd’' : 'de ';
     out.egg = { sp, genes }; out.it = { name: `${r >= 4 ? 'Œuf brillant' : r === 3 ? 'Œuf étoilé' : 'Œuf'} ${de}${nm}`, rarity: r };
   } else if (p.egg != null) {
@@ -858,8 +860,9 @@ function ecoRenderMachine(box) {
   const tw = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 53) % 100}%;top:${(i * 37) % 90}%;--d:${(i * 0.31).toFixed(2)}s"></i>`).join('');
   let star = '', kick = '', title = '', badge = '';
   if (bn === 'fam' && ft) {
-    star = `<div class="pt-pet">${(() => { try { return drawChar({ sp: ft }, null, 'rire', 'ptp' + uid); } catch (e) { return ''; } })()}</div>`;
-    kick = `✦ Vedette · encore ${ecoFeatDays()} j`; title = esc(spName(ft)); badge = `30 % des œufs`;
+    const shiny = (() => { try { return drawChar({ sp: ft, genes: ecoPalGenes(ft, 'capsule_or', 'etoiles', 'brillant', 'or') }, null, 'rire', 'pts' + uid); } catch (e) { return ''; } })();
+    star = `<div class="pt-pet"><span class="pt-pn">${(() => { try { return drawChar({ sp: ft }, null, 'rire', 'ptp' + uid); } catch (e) { return ''; } })()}</span><span class="pt-ps">${shiny}</span><span class="pt-pslab">✨ Version brillante</span></div>`;
+    const fd = ecoFeatDays(); kick = fd <= 2 ? `<span class="pt-hurry">${fd <= 1 ? 'Dernier jour !' : 'Plus que 2 jours !'}</span>` : `✦ Vedette · encore ${fd} j`; title = esc(spName(ft)); badge = `30 % des œufs`;
   } else if (bn === 'ev' && occ) {
     star = `<div class="pt-floats one">${ecoIconSVG(occ.E)}</div>`;
     kick = `Événement · jusqu’au ${ecoDate(occ.e)}`; title = esc(occ.label); badge = `Œuf scintillant ${esc(occ.E.egg.pal)}`;
@@ -869,7 +872,7 @@ function ecoRenderMachine(box) {
     kick = 'Portail des objets'; title = 'Tenues et déco étoilées'; badge = `Légendaire : ${esc(fl[0] ? fl[0][0] : '')}`;
   }
   h += `<div class="pt-hero ${bn}"><div class="pt-rays"></div><div class="pt-tw">${tw}</div><div class="pt-gate">${ecoMachineSVG(false)}</div>${star}
-  <div class="pt-top"><span class="pt-wal">${ECO_TICKET}<b>${stonesN()}</b></span>${bn === 'fam' || E.med ? `<button class="pt-wal pt-medb" data-eco-shop="1">🏅<b>${E.med}</b><small>Boutique</small></button>` : ''}</div>
+  <div class="pt-top"><span class="pt-wal">${ECO_TICKET}<b>${stonesN()}</b></span>${bn === 'fam' || E.med ? `<button class="pt-wal pt-medb" data-eco-shop="1">🏅<b>${E.med}</b><small>Boutique</small></button>` : ''}${bn === 'fam' ? (() => { const [n, t] = ecoAlbumCount(); return `<button class="pt-wal pt-medb" data-eco-album="1">📖<b>${n}</b><small>/${t}</small></button>`; })() : ''}</div>
   <div class="pt-cap"><span class="pt-kick">${kick}</span><b>${title}</b><span class="pt-badge">${badge}</span></div></div>`;
   h += ecoStripHTML(bn, occ);
   // paliers des ×10 (une frise, pas de texte)
@@ -964,6 +967,24 @@ function ecoTileShow(i) {
   else if (t.k === 'egg') { art = ecoEggIcon(t.r); sub = t.sub; }
   else { try { art = itemIcon(t.it); } catch (e) {} sub = t.it.cat === 'v' ? 'Tenue pour vos compagnons' : t.it.cat === 'd' ? 'Décoration pour le foyer' : ''; if (/^Recette/.test(t.nm)) sub = 'Recette : vous le fabriquez à l’atelier'; }
   showModal(`<div class="pt-detail" style="--rc:${RARC[t.r]}"><span class="pt-dart">${art}</span><b>${esc(t.nm)}</b>${t.k === 'sp' ? '' : `<span class="pt-drar">${RARITY[t.r]}</span>`}<p>${esc(sub)}</p>${t.pct ? `<span class="pt-dpct">${t.pct}</span>` : ''}<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`);
+}
+// v221 : album des formes (normal, étoilé, brillant) de chaque espèce du Portail
+function ecoFormsOf(sp) {
+  const F = Object.assign({}, ecoState().forms[sp] || {});
+  try { for (const k in (S.comps || {})) { const c = S.comps[k]; if (!c || c.sp !== sp) continue; const p = c.genes && c.genes.pal; if (p === 'capsule_or') F.b = 1; else if (p === 'capsule') F.e = 1; else F.n = 1; } } catch (e) {}
+  if (ecoOwnedSp().includes(sp)) F.n = 1;
+  return F;
+}
+function ecoAlbumCount() { const L = ecoFamSp(); let n = 0; for (const sp of L) { const F = ecoFormsOf(sp); n += (F.n ? 1 : 0) + (F.e ? 1 : 0) + (F.b ? 1 : 0); } return [n, L.length * 3]; }
+function ecoAlbumHTML() {
+  const L = ecoFamSp(), [n, t] = ecoAlbumCount(), uid = uidGen();
+  const G = { n: null, e: ['capsule', 'coeurs', 'none', 'def'], b: ['capsule_or', 'etoiles', 'brillant', 'or'] };
+  let h = `<div class="pt-album"><span class="eco-kick">Portail des familiers</span><h2>Album des formes</h2><div class="pt-albn"><span><b>${n}</b> / ${t} formes</span><div class="pt-albbar"><i style="width:${(n / t * 100).toFixed(0)}%"></i></div></div><div class="pt-albh"><span></span><span>Normal</span><span style="color:${RARC[3]}">Étoilé</span><span style="color:${RARC[4]}">Brillant</span></div>`;
+  for (const sp of L) {
+    const F = ecoFormsOf(sp);
+    h += `<div class="pt-albr"><b>${esc(spName(sp))}</b>${['n', 'e', 'b'].map((k, j) => { let art = ''; try { art = drawChar(G[k] ? { sp, genes: ecoPalGenes(sp, ...G[k]) } : { sp }, null, F[k] ? 'rire' : 'content', 'alb' + sp + k + uid); } catch (e) {} return `<span class="pt-albc ${F[k] ? 'got' : 'no'} f${k}" style="--rc:${RARC[[1, 3, 4][j]]}">${art}${F[k] ? '' : '<em>?</em>'}</span>`; }).join('')}</div>`;
+  }
+  return h + `<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`;
 }
 function ecoInfoHTML() {
   const bn = ecoBanner === 'ev' && ecoActive() ? 'ev' : ecoBanner === 'fam' ? 'fam' : 'perm', occ = ecoActive(), P = ecoState().pity[bn];
@@ -1189,6 +1210,7 @@ document.addEventListener('click', ev => {
   if (d.ecoDup !== undefined) { const x = ecoLast && ecoLast[+d.ecoDup], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); const c = el.closest('.hcard'); if (c) c.outerHTML = ecoPrizeCard(x, 0); if (tab === 'village') renderPanel(); } return; }
   if (d.ecoShop) { showModal(ecoShopHTML()); return; }
   if (d.ecoInfo) { showModal(ecoInfoHTML()); return; }
+  if (d.ecoAlbum) { showModal(ecoAlbumHTML()); return; }
   if (d.ecoMsp) { ecoMedSp = d.ecoMsp; showModal(ecoShopHTML()); return; }
   if (d.ecoMbuy) { ecoMedBuy(d.ecoMbuy); return; }
   if (d.ecoOpenall) { const st = el.closest('.cp-stage'); st.querySelectorAll('.cp-cap:not(.open)').forEach((b, i) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), reduceMotion() ? 0 : i * 160)); return; }
@@ -1534,6 +1556,27 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .pt-detail p{margin:2px 0;color:var(--ink2);font-size:13.5px}
 .pt-dpct{font:800 13px var(--display);background:#efeaff;color:#6f5fc9;border-radius:99px;padding:3px 12px}
 .cm-recy{display:flex;flex-direction:column;gap:8px;text-align:left}.cm-recy h2{margin:0}
+.pt-pet>span{position:absolute;inset:0;display:block}.pt-pet>span svg{width:100%;height:100%}
+.pt-ps{opacity:0;animation:ptShinyB 7s ease-in-out infinite}
+.pt-pn{animation:ptShinyA 7s ease-in-out infinite}
+.pt-pslab{inset:auto!important;left:50%!important;top:-6px;transform:translateX(-50%);white-space:nowrap;font:800 11px var(--display);color:#3a2a00;background:linear-gradient(90deg,#ffe08a,#fff6c8,#ffe08a);border-radius:99px;padding:2px 8px;opacity:0;animation:ptShinyB 7s ease-in-out infinite}
+@keyframes ptShinyA{0%,62%,96%,100%{opacity:1}68%,90%{opacity:0}}
+@keyframes ptShinyB{0%,62%,96%,100%{opacity:0;filter:brightness(1)}66%{opacity:1;filter:brightness(2.2)}70%,90%{opacity:1;filter:brightness(1)}}
+.pt-hurry{color:#fff;background:#d0453f;border-radius:99px;padding:1px 9px;animation:pulse .6s ease-in-out infinite alternate;display:inline-block}
+.pt-album{display:flex;flex-direction:column;gap:6px;max-height:78vh;overflow:auto}
+.pt-album h2{margin:0;text-align:center}
+.pt-albn{align-self:center;width:70%;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 13px var(--display)}
+.pt-albn b{font-size:18px}
+.pt-albbar{width:100%;height:10px;border-radius:99px;background:#efe6d3;overflow:hidden}.pt-albbar i{display:block;height:100%;background:linear-gradient(90deg,#c9b8ff,#f2c14e);border-radius:99px}
+.pt-albh,.pt-albr{display:grid;grid-template-columns:84px repeat(3,1fr);gap:6px;align-items:center}
+.pt-albh span{text-align:center;font:800 11.5px var(--display);color:var(--ink2)}
+.pt-albr b{font:800 12.5px var(--display)}
+.pt-albc{position:relative;aspect-ratio:1;border-radius:14px;border:2.5px solid var(--rc);background:#fff;display:grid;place-items:center;overflow:hidden}
+.pt-albc svg{width:94%;height:94%}
+.pt-albc.no{background:#f1ece2;border-style:dashed}
+.pt-albc.no svg{filter:brightness(0);opacity:.18}
+.pt-albc.no em{position:absolute;font:800 20px var(--display);font-style:normal;color:#b5a891}
+.pt-albc.got.fb{box-shadow:0 0 12px #f2c14e}
 @media (prefers-reduced-motion:reduce){.cp-cap,.cp-cap.mini{animation:none;opacity:1}.cp-cap .cp-svg,.cp-cap::after,.cp-cap::before{animation:none!important}.cm-svg.run .cm-crank,.cm-svg.run .cm-caps,.tr-side,.tr-verd,.tr-res,.tr-ok{animation:none}}
 `;
   document.head.appendChild(st);

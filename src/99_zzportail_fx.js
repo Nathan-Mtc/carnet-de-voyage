@@ -48,9 +48,33 @@ function ptfxMini(x, i) {
   else { try { ic = itemIcon(it); } catch (e) {} }
   return `<div class="pfm r${x.r}" style="--rc:${RARC[x.r]}"><span class="pfm-i">${ic}</span><b>${esc(nm)}</b>${chip}</div>`;
 }
+// v221 : éclosion en direct (œuf Épique / Légendaire) et pluie d'étoiles dorées (Légendaire)
+function ptfxGold(ov, title) {
+  if (ov.classList.contains('gold')) return;
+  ov.classList.add('gold');
+  const rain = document.createElement('div'); rain.className = 'ptfx-rain';
+  rain.innerHTML = Array.from({ length: 36 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 2.4).toFixed(2)}s;--t:${(2 + Math.random() * 1.6).toFixed(2)}s;--s:${(0.6 + Math.random() * 0.9).toFixed(2)}"></i>`).join('');
+  ov.insertBefore(rain, ov.querySelector('.ptfx-orbs'));
+  if (title) ov.insertAdjacentHTML('beforeend', `<div class="ptfx-gtitle"><small>Légendaire</small><b>${esc(title)}</b></div>`);
+}
+function ptfxHatch(ov, x, done) {
+  const rm = ptfxRM(), L = document.createElement('div'), uid = 'pfh' + uidGen(), egg = c => { try { return drawEgg(x.egg.sp, x.egg.genes, c, uid + c); } catch (e) { return ''; } };
+  L.className = `ptfx-hatch r${x.r}`; L._done = done;
+  L.innerHTML = `<span class="ptfx-hrays"></span><div class="ptfx-egg shk">${egg(0)}</div><p class="ptfx-htx">Il bouge…</p>`;
+  ov.appendChild(L);
+  const eg = L.querySelector('.ptfx-egg'), tx = L.querySelector('.ptfx-htx');
+  ['Il bouge…', 'Ça craque !', 'Le voilà !'].forEach((t, j) => ptfxT.push(setTimeout(() => { eg.innerHTML = egg(j + 1); eg.classList.remove('shk'); void eg.offsetWidth; eg.classList.add('shk'); tx.textContent = t; }, rm ? 0 : 700 + j * 700)));
+  ptfxT.push(setTimeout(() => {
+    let pet = ''; try { pet = drawChar({ sp: x.egg.sp, genes: x.egg.genes }, null, 'rire', 'pfp' + uidGen()); } catch (e) {}
+    L.classList.add('out');
+    L.innerHTML = `<span class="ptfx-hrays"></span><div class="ptfx-pet">${pet}<span class="ptfx-bub">Coucou !</span></div><b class="ptfx-hname">${esc(spName(x.egg.sp))}</b><span class="hbig r${x.r}">${x.r >= 4 ? 'Brillant !' : 'Étoilé !'}</span><p class="ptfx-htx sm">Il vous attend au refuge, prêt à éclore.</p><button class="btn gold" data-ptfx-hok="1">Super !</button>`;
+    if (x.r >= 4) ptfxGold(ov); if (typeof confetti === 'function') confetti(x.r >= 4);
+  }, rm ? 60 : 2900));
+}
 ecoOpenCap = function (btn, i) {
   const x = ecoLast && ecoLast[i], ov = document.getElementById('ptFx');
   if (!x || !ov || btn.classList.contains('open') || btn.dataset.up === '1') return;
+  if (ov.querySelector('.ptfx-hatch')) { ptfxT.push(setTimeout(() => ecoOpenCap(btn, i), 500)); return; }
   if (!ov.classList.contains('p3')) ptfxSkip();
   const rm = ptfxRM();
   if (x.ann != null && x.ann < x.r && !btn.dataset.up) {
@@ -62,10 +86,15 @@ ecoOpenCap = function (btn, i) {
   btn.classList.add('open'); btn.disabled = true;
   const slot = btn.parentElement;
   slot.insertAdjacentHTML('beforeend', `<span class="ptfx-burst" style="--rc:${RARC[x.r]}">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg"></i>`).join('')}</span>`);
-  ptfxT.push(setTimeout(() => {
-    slot.innerHTML = `${x.r >= 3 ? `<span class="ptfx-rays r${x.r}"></span>` : ''}${ov.classList.contains('multi') ? ptfxMini(x, i) : ecoPrizeCard(x, 0)}${!ov.classList.contains('multi') && x.r >= 3 ? `<span class="hbig r${x.r}">${x.r >= 4 ? 'Légendaire !' : 'Épique !'}</span>` : ''}`;
+  const show = () => {
+    slot.innerHTML = `${x.r >= 3 ? `<span class="ptfx-rays r${x.r}"></span>` : ''}${ov.classList.contains('multi') ? ptfxMini(x, i) : ecoPrizeCard(x, 0)}${!ov.classList.contains('multi') && x.r === 3 ? `<span class="hbig r3">Épique !</span>` : ''}`;
     slot.classList.add('shown', 'r' + x.r);
     ptfxDoneCheck(ov);
+  };
+  ptfxT.push(setTimeout(() => {
+    if (x.egg && x.r >= 3) return ptfxHatch(ov, x, show);
+    if (x.r >= 4) ptfxGold(ov, x.it && x.it.name);
+    show();
   }, rm ? 20 : 380));
 };
 document.addEventListener('click', ev => {
@@ -74,6 +103,7 @@ document.addEventListener('click', ev => {
   if (d.ecoDup !== undefined && el.classList.contains('pfm-chip')) { ev.stopPropagation(); const k = +d.ecoDup, x = ecoLast && ecoLast[k], E = ecoState(); if (x && x.dup && x.dup.mode === 'awk') { E.awk[x.dup.sp] = Math.max(0, (E.awk[x.dup.sp] || 1) - 1); E.med += x.dup.med; x.dup.mode = 'med'; save(); el.closest('.pfm').outerHTML = ptfxMini(x, k); } return; }
   if (d.ptfxSkip) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); if (ov && ov.classList.contains('p3')) { ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), k * 90)); } else ptfxSkip(); return; }
   if (d.ptfxAll) { ev.stopPropagation(); const ov = document.getElementById('ptFx'); ov.querySelectorAll('.ptfx-orb:not(.open)').forEach((b, k) => setTimeout(() => ecoOpenCap(b, +b.dataset.ecoOpen), (ptfxRM() ? 0 : 160) * k)); return; }
+  if (d.ptfxHok) { ev.stopPropagation(); const L = el.closest('.ptfx-hatch'); if (L) { const f = L._done; L.remove(); if (f) f(); } return; }
   if (d.ptfxRec) { ev.stopPropagation(); const n = ecoRecycleAll(); el.outerHTML = `<p class="ptfx-tip">${n ? `✓ +${n * ECO_STAR1} pierres d’étoile` : 'Rien à recycler'}</p>`; const ov = document.getElementById('ptFx'), ag = ov && ov.querySelector('[data-ptfx-again]'); if (ag) { ag.hidden = stonesN() < ecoPullCost(ptfxN); } return; }
   if (d.ptfxClose) { ev.stopPropagation(); ptfxClose(); return; }
   if (d.ptfxAgain) { ev.stopPropagation(); ptfxClose(); ecoBanner = ptfxBn; ecoDoPull(String(ptfxN)); return; }
@@ -133,6 +163,32 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .pfm-chip.med{background:#fff6dc}.pfm-chip.egg{background:#fff;border-color:var(--rc);padding:0 3px}
 .ptfx-rec{position:relative;z-index:2;margin-top:12px;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#bff0c8,#7fcf9f);color:#1d4a2a;border:2.5px solid #1d4a2a;border-radius:99px;padding:8px 16px;font:800 14px var(--display);cursor:pointer;box-shadow:0 4px 0 #1d4a2a;animation:pulse .9s ease-in-out infinite alternate}
 .ptfx-rec .stone{width:18px;height:18px}
+.ptfx.gold .ptfx-bg{background:radial-gradient(circle at 50% 42%,#fff3c4 0,#f2c14e 30%,#b8761c 65%,#4a2a08 100%);transition:background .6s}
+.ptfx-rain{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.ptfx-rain i{position:absolute;top:-30px;width:calc(18px * var(--s));height:calc(18px * var(--s));background:#fff6c8;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);filter:drop-shadow(0 0 6px #fff);animation:ptfxFall var(--t) linear var(--d) infinite}
+@keyframes ptfxFall{to{transform:translateY(110vh) rotate(360deg)}}
+.ptfx-gtitle{position:absolute;top:64px;left:0;right:0;z-index:3;text-align:center;pointer-events:none;animation:ptfxCard .6s cubic-bezier(.3,1.6,.5,1) both}
+.ptfx-gtitle small{display:block;font:800 14px var(--display);letter-spacing:.3em;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #8a5a10}
+.ptfx-gtitle b{display:block;font:800 30px/1.1 var(--display);padding:0 16px;background:linear-gradient(100deg,#fff6c8 20%,#fff 40%,#f2c14e 55%,#fff6c8 80%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #8a5a10);animation:ptfxShim 1.8s linear infinite}
+@keyframes ptfxShim{to{background-position:-200% 0}}
+.ptfx-hatch{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 45%,rgba(60,40,140,.6),rgba(8,5,30,.92))}
+.ptfx:has(.ptfx-hatch) .ptfx-hint,.ptfx:has(.ptfx-hatch) .ptfx-acts,.ptfx:has(.ptfx-hatch) .ptfx-skip,.ptfx:has(.ptfx-hatch) .ptfx-gtitle{visibility:hidden}
+.ptfx.gold .ptfx-hatch{background:radial-gradient(circle at 50% 45%,rgba(255,220,120,.35),rgba(60,30,5,.85))}
+.ptfx-hrays{position:absolute;left:50%;top:44%;width:520px;height:520px;margin:-260px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(181,140,232,.45) 0 9deg,transparent 9deg 24deg);animation:rays 7s linear infinite;-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%)}
+.ptfx-hatch.r4 .ptfx-hrays{background:repeating-conic-gradient(from 0deg,rgba(242,193,78,.6) 0 9deg,transparent 9deg 24deg)}
+.ptfx-egg{position:relative;width:150px;height:170px;filter:drop-shadow(0 0 24px #fff)}
+.ptfx-egg svg{width:100%;height:100%}
+.ptfx-egg.shk{animation:ptfxEgg .5s ease-in-out}
+@keyframes ptfxEgg{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg) scale(1.05)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg) scale(1.08)}80%{transform:rotate(5deg)}}
+.ptfx-htx{position:relative;margin:0;font:800 22px var(--display);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.ptfx-htx.sm{font-size:14px;font-weight:700;opacity:.9}
+.ptfx-pet{position:relative;width:200px;height:200px;animation:ptfxPop .7s cubic-bezier(.3,1.7,.5,1) both,ptBob2 2s ease-in-out .7s infinite;filter:drop-shadow(0 0 20px rgba(255,255,255,.8))}
+.ptfx-pet svg{width:100%;height:100%}
+@keyframes ptfxPop{from{transform:scale(0) translateY(60px)}to{transform:none}}
+@keyframes ptBob2{50%{transform:translateY(-8px)}}
+.ptfx-bub{position:absolute;top:2px;right:-14px;background:#fff;color:var(--ink);font:800 14px var(--display);border:2.5px solid var(--ink);border-radius:14px;padding:3px 9px;animation:ptfxPop .5s cubic-bezier(.3,1.7,.5,1) .5s both}
+.ptfx-hname{position:relative;font:800 30px var(--display);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.ptfx-hatch .hbig,.ptfx-hatch .btn{position:relative}
 .ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
 .ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
 .ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
@@ -183,3 +239,17 @@ if (typeof renderBag === 'function') renderBag = (orig => function (box) {
   }
   requestAnimationFrame(step);
 })();
+
+// v221 : l'onglet Foyer et l'onglet Portail brillent doucement quand on a de quoi faire un ×10
+function ptReadyMark() {
+  try {
+    const on = ecoOn() && stonesN() >= ECO_STAR10;
+    document.querySelectorAll('[data-nav="village"],[data-sub="machine"]').forEach(b => b.classList.toggle('pt-ready', on));
+  } catch (e) {}
+}
+renderNav = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderNav);
+renderPanel = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderPanel);
+renderTop = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderTop);
+(() => { const st = document.createElement('style'); st.textContent = `.pt-ready{position:relative}.pt-ready::after{content:"";position:absolute;inset:2px;border-radius:14px;pointer-events:none;box-shadow:0 0 0 2px #f2c14e,0 0 14px 2px rgba(242,193,78,.8);animation:ptReady 1.8s ease-in-out infinite}@keyframes ptReady{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.pt-ready::after{animation:none}}`; document.head.appendChild(st); })();
+setTimeout(ptReadyMark, 1500);
+window.__ptfx = { show: (r, b) => ecoPullShow(r, b), mark: ptReadyMark };
