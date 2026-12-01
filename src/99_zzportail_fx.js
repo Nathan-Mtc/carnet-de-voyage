@@ -6,28 +6,13 @@ const ptfxRM = () => { try { return reduceMotion(); } catch (e) { return false; 
 function ptfxClear() { ptfxT.forEach(clearTimeout); ptfxT = []; }
 function ptfxClose() { ptfxClear(); const o = document.getElementById('ptFx'); if (o) o.remove(); try { renderTop(); if (tab === 'village') renderPanel(); } catch (e) {} }
 function ptfxPhase(ov, p) { ov.classList.add(p); }
-// v222 : plusieurs mises en scène, tirées au hasard (l'aurore et la faille dorée annoncent souvent un grand cadeau)
-let ptfxLastSc = '';
-function ptfxScene(best) {
-  const pk = L => { const M = L.filter(x => x !== ptfxLastSc); const A = M.length ? M : L; return ptfxLastSc = A[Math.floor(Math.random() * A.length)]; };
-  if (best >= 4) return ptfxLastSc = 'aurore';
-  if (best === 3) return pk(['aurore', 'meteore']);
-  if (best === 2) return pk(['meteore', 'constellation']);
-  return pk(['compagnon', 'constellation']);
-}
-function ptfxSceneHTML(sc) {
-  if (sc === 'meteore') return `<div class="sc-met">${Array.from({ length: 9 }, (_, i) => `<i style="--y:${(Math.random() * 70).toFixed(0)}%;--x:${(30 + Math.random() * 70).toFixed(0)}%;--d:${(i * 0.13 + Math.random() * 0.2).toFixed(2)}s"></i>`).join('')}<b class="sc-big"></b><span class="sc-wave"></span><span class="sc-wave w2"></span></div>`;
-  if (sc === 'compagnon') {
-    let pet = ''; try { const k = (S.sel && CHARS[S.sel]) ? S.sel : Object.keys(CHARS)[0]; pet = drawChar(k, S.outfits && S.outfits[k], 'rire', 'scp' + uidGen()); } catch (e) {}
-    return `<div class="sc-cmp"><div class="sc-walk"><span class="sc-star"></span><div class="sc-pet">${pet}</div></div><span class="sc-dust"></span></div>`;
-  }
-  if (sc === 'constellation') {
-    const P = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [100 + 80 * Math.cos(a), 105 + 80 * Math.sin(a)]; });
-    const ord = [0, 2, 4, 1, 3, 0].map(i => P[i].map(v => v.toFixed(1)).join(',')).join(' ');
-    return `<div class="sc-con"><svg viewBox="0 0 200 210"><polyline points="${ord}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" pathLength="100"/>${P.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" style="--d:${(i * 0.18).toFixed(2)}s"/>`).join('')}</svg></div>`;
-  }
-  if (sc === 'aurore') return `<div class="sc-aur"><i></i><i></i><i></i><span class="sc-crack"></span></div>`;
-  return '';
+// v224 : une seule mise en scène ; des signes s'y ajoutent selon la rareté annoncée (comme Dokkan)
+//   couleur du rayon = rareté · étoiles filantes = Rare ou mieux · aurore = Épique ou mieux · faille dorée = Légendaire
+function ptfxSceneHTML(best) {
+  let h = '';
+  if (best >= 2) h += `<div class="sc-met">${Array.from({ length: best >= 3 ? 14 : 8 }, (_, i) => `<i style="--y:${(Math.random() * 70).toFixed(0)}%;--x:${(30 + Math.random() * 70).toFixed(0)}%;--d:${(i * 0.11 + Math.random() * 0.2).toFixed(2)}s"></i>`).join('')}</div>`;
+  if (best >= 3) h += `<div class="sc-aur"><i></i><i></i><i></i>${best >= 4 ? '<span class="sc-crack"></span>' : ''}</div>`;
+  return h;
 }
 ecoPullShow = function (res, bn) {
   ecoLast = res; if (!res || !res.length) return;
@@ -38,9 +23,9 @@ ecoPullShow = function (res, bn) {
   const stream = Array.from({ length: 28 }, (_, i) => `<i style="--a:${Math.round(i * 360 / 28 + Math.random() * 8)}deg;--d:${(Math.random() * 1.2).toFixed(2)}s;--l:${110 + Math.round(Math.random() * 90)}px"></i>`).join('');
   const title = bn === 'ev' && ecoActive() ? esc(ecoActive().label) : bn === 'fam' ? 'Portail des familiers' : 'Portail des objets';
   const ov = document.createElement('div');
-  const sc = ptfxScene(best); ov.id = 'ptFx'; ov.className = `ptfx sc-${sc}${multi ? ' multi' : ''}`; ov.style.setProperty('--bc', ECO_CAPC[best]);
+  ov.id = 'ptFx'; ov.className = `ptfx lv${best}${multi ? ' multi' : ''}`; ov.style.setProperty('--bc', ECO_CAPC[best]);
   ov.innerHTML = `<div class="ptfx-bg"></div><div class="ptfx-stream">${stream}</div><span class="ptfx-kick">${title}</span>
-<div class="ptfx-beam"></div>${ptfxSceneHTML(sc)}<div class="ptfx-gate">${ecoMachineSVG(true)}</div><div class="ptfx-flash"></div>
+${ptfxSceneHTML(best)}<div class="ptfx-beam"></div><div class="ptfx-gate">${ecoMachineSVG(true)}</div><div class="ptfx-flash"></div>
 <div class="ptfx-orbs">${res.map((x, i) => `<div class="ptfx-slot" style="--i:${i}"><button class="cp-cap ptfx-orb r${ann(x)}" data-eco-open="${i}" style="--rc:${RARC[ann(x)]}" aria-label="Ouvrir l’étoile">${ecoCapsuleSVG(ECO_CAPC[ann(x)])}</button></div>`).join('')}</div>
 <p class="ptfx-hint">${multi ? 'Touchez les étoiles !' : 'Touchez l’étoile !'}</p>
 <div class="ptfx-acts">${multi ? '<button class="btn gold" data-ptfx-all="1">Tout ouvrir</button>' : ''}</div>
@@ -48,11 +33,11 @@ ecoPullShow = function (res, bn) {
 <button class="ptfx-skip" data-ptfx-skip="1">Passer ›</button>`;
   document.body.appendChild(ov);
   const rm = ptfxRM();
-  // v223 : toujours le même début (le portail se charge), puis la scène change selon ce qui arrive
+  // p0 : le portail se charge · p1 : il tremble, les signes apparaissent · p2 : le rayon (et la faille) · p3 : flash, les étoiles sortent
   ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p0'), 30));
-  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p1'), rm ? 40 : 1500));
-  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p2'), rm ? 60 : 2800));
-  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p3'), rm ? 90 : 3800));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p1'), rm ? 40 : 1300));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p2'), rm ? 60 : 2600));
+  ptfxT.push(setTimeout(() => ptfxPhase(ov, 'p3'), rm ? 90 : 3600));
 };
 function ptfxSkip() { const ov = document.getElementById('ptFx'); if (!ov) return; ptfxClear(); ['p0', 'p1', 'p2', 'p3'].forEach(p => ov.classList.add(p)); ov.classList.add('fast'); }
 function ptfxDoneCheck(ov) {
@@ -149,8 +134,7 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .ptfx-gate{position:absolute;left:50%;top:42%;width:210px;transform:translate(-50%,-50%) scale(.4);opacity:0;transition:transform .7s cubic-bezier(.3,1.5,.5,1),opacity .4s;filter:drop-shadow(0 0 30px var(--bc))}
 .ptfx-gate svg{width:100%;height:auto;display:block}
 .ptfx.p0 .ptfx-gate{transform:translate(-50%,-50%) scale(1);opacity:1}
-.ptfx.p1 .ptfx-gate{transform:translate(-50%,-50%) scale(2.2);opacity:0;transition:transform .6s ease-in,opacity .5s}
-.ptfx.p0:not(.p1) .ptfx-gate{animation:ptfxShake .12s linear infinite;filter:drop-shadow(0 0 50px var(--bc)) brightness(1.3)}
+.ptfx.p1:not(.p3) .ptfx-gate{animation:ptfxShake .12s linear infinite;filter:drop-shadow(0 0 50px var(--bc)) brightness(1.3)}
 .ptfx.p3 .ptfx-gate{transform:translate(-50%,-50%) scale(.75);opacity:.25;transition:all .6s}
 .ptfx.multi.p3 .ptfx-gate{opacity:0}
 @keyframes ptfxShake{0%{margin-left:-3px}25%{margin-top:2px}50%{margin-left:3px}75%{margin-top:-2px}100%{margin-left:0}}
@@ -215,7 +199,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .ptfx-bub{position:absolute;top:2px;right:-14px;background:#fff;color:var(--ink);font:800 14px var(--display);border:2.5px solid var(--ink);border-radius:14px;padding:3px 9px;animation:ptfxPop .5s cubic-bezier(.3,1.7,.5,1) .5s both}
 .ptfx-hname{position:relative;font:800 30px var(--display);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
 .ptfx-hatch .hbig,.ptfx-hatch .btn{position:relative}
-.ptfx-beam{display:none}
+.ptfx.p1:not(.p2) .ptfx-gate svg{animation:ptfxGlow .5s ease-in-out infinite alternate}
+@keyframes ptfxGlow{to{filter:drop-shadow(0 0 30px var(--bc)) brightness(1.4)}}
 /* météores */
 .sc-met{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .sc-met i{position:absolute;left:var(--x);top:var(--y);width:130px;height:3px;border-radius:3px;background:linear-gradient(90deg,#fff,rgba(255,255,255,.5) 30%,transparent);box-shadow:0 0 8px #fff;opacity:0;transform:rotate(-32deg)}
@@ -228,7 +213,7 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .sc-wave{position:absolute;left:50%;top:42%;width:60px;height:60px;margin:-30px;border-radius:50%;border:5px solid var(--bc);box-shadow:0 0 20px var(--bc);opacity:0}
 .ptfx.p2 .sc-wave{animation:scWave .9s ease-out .7s forwards}.ptfx.p2 .sc-wave.w2{animation-delay:.85s}
 @keyframes scWave{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(9)}}
-.ptfx.sc-meteore.p2:not(.p3){animation:ptfxShake .1s linear .72s 6}
+
 /* le compagnon messager */
 .sc-cmp{position:absolute;inset:0;pointer-events:none}
 .sc-walk{position:absolute;left:50%;top:46%;width:130px;height:180px;margin:-90px -65px;transform:translateX(-80vw)}
@@ -265,7 +250,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document
 .sc-crack{position:absolute;left:50%;top:8%;bottom:30%;width:8px;margin-left:-4px;background:linear-gradient(180deg,transparent,#fff 15%,var(--bc) 50%,#fff 85%,transparent);box-shadow:0 0 30px 8px var(--bc);transform:scaleY(0);clip-path:polygon(50% 0,100% 12%,20% 30%,90% 48%,10% 66%,80% 84%,50% 100%,0 84%,70% 66%,0 48%,60% 30%,0 12%)}
 .ptfx.p2 .sc-crack{animation:scCrack 1s cubic-bezier(.5,0,.3,1) forwards}
 @keyframes scCrack{0%{transform:scaleY(0)}50%{transform:scaleY(1);width:8px}100%{transform:scaleY(1);width:90px;margin-left:-45px;opacity:1}}
-.ptfx.sc-aurore.p2:not(.p3){animation:ptfxShake .1s linear .5s 5}
+.ptfx.lv4.p2:not(.p3){animation:ptfxShake .1s linear .4s 6}
+.ptfx.lv4.p2 .ptfx-bg{background:radial-gradient(circle at 50% 42%,#fff3c4 0,#c98a2a 35%,#3a2208 90%);transition:background .8s}
 .ptfx-tip{position:relative;z-index:2;margin:10px 0 0;font:700 12px var(--display);color:#d9d2ff;text-align:center}
 .ptfx.multi .ptfx-slot .hcard{width:62px;padding:5px 3px;gap:1px}
 .ptfx.multi .ptfx-slot .hcard .hico{width:36px;height:36px}
@@ -329,7 +315,7 @@ renderPanel = (o => function () { const r = o.apply(this, arguments); ptReadyMar
 renderTop = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderTop);
 (() => { const st = document.createElement('style'); st.textContent = `.pt-ready{position:relative}.pt-ready::after{content:"";position:absolute;inset:2px;border-radius:14px;pointer-events:none;box-shadow:0 0 0 2px #f2c14e,0 0 14px 2px rgba(242,193,78,.8);animation:ptReady 1.8s ease-in-out infinite}@keyframes ptReady{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.pt-ready::after{animation:none}}`; document.head.appendChild(st); })();
 setTimeout(ptReadyMark, 1500);
-window.__ptfx = { show: (r, b) => ecoPullShow(r, b), mark: ptReadyMark, scene: v => { ptfxLastSc = ''; ptfxScene = () => v; } };
+window.__ptfx = { show: (r, b) => ecoPullShow(r, b), mark: ptReadyMark };
 
 (() => { try {
   const v = +(new URLSearchParams(location.search).get('pierres') || 0); if (!(v > 0 && v <= 5000)) return;

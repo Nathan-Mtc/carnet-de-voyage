@@ -989,6 +989,7 @@ function ecoAlbumHTML() {
 function ecoInfoHTML() {
   const bn = ecoBanner === 'ev' && ecoActive() ? 'ev' : ecoBanner === 'fam' ? 'fam' : 'perm', occ = ecoActive(), P = ecoState().pity[bn];
   let h = `<div class="cm-info">` + ecoShowcase(bn, occ);
+  h += `<div class="cm-sc-g"><div class="cm-sc-h"><b>Les signes pendant l’invocation</b></div><div class="pt-signs"><span><i style="background:linear-gradient(90deg,${RARC[1]},${RARC[2]},${RARC[3]},${RARC[4]})"></i><b>Couleur du rayon</b><small>la rareté annoncée</small></span><span><i>🌠</i><b>Étoiles filantes</b><small>Rare ou mieux</small></span><span><i>🌌</i><b>Aurore boréale</b><small>Épique ou mieux</small></span><span><i>⚡</i><b>Faille dorée</b><small>Légendaire !</small></span></div><p class="small">Et parfois l’étoile change de couleur au dernier moment : « Ça monte ! »</p></div>`;
   h += `<div class="cm-sc-g"><div class="cm-sc-h"><b>Garanties</b></div><p>Chaque ×10 : au moins un <b>Rare</b>. 3ᵉ ×10 : un <b>Épique</b>. 5ᵉ ×10 : un <b>Légendaire</b>. Sans ×10 : Épique garanti dans ${ECO_PITY_E - P.e}, Légendaire dans ${ECO_PITY_L - P.l} invocations.</p>${bn !== 'fam' ? `<div class="cm-rt">${ECO_RATES.map((p, r) => `<span style="--rc:${RARC[r]}"><i></i>${RARITY[r]}<b>${String(p).replace('.', ',')} %</b></span>`).join('')}</div>` : ''}<p class="small">Les pierres d’étoile se gagnent en jouant, jamais avec de l’argent réel.</p></div>`;
   return h + `<div class="cp-acts"><button class="btn cream" data-closemodal="1">Fermer</button></div></div>`;
 }
@@ -1577,6 +1578,10 @@ setInterval(() => { try { if (!window.__jeuReady) return; ecoCheckEnds(); const 
 .pt-albc.no svg{filter:brightness(0);opacity:.18}
 .pt-albc.no em{position:absolute;font:800 20px var(--display);font-style:normal;color:#b5a891}
 .pt-albc.got.fb{box-shadow:0 0 12px #f2c14e}
+.pt-signs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0}
+.pt-signs span{display:flex;flex-direction:column;align-items:center;text-align:center;background:#faf6ee;border-radius:12px;padding:6px 4px;gap:1px}
+.pt-signs i{font-style:normal;font-size:22px;line-height:1;min-width:26px;min-height:22px;border-radius:99px}
+.pt-signs b{font:800 12.5px var(--display)}.pt-signs small{font-size:11px;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){.cp-cap,.cp-cap.mini{animation:none;opacity:1}.cp-cap .cp-svg,.cp-cap::after,.cp-cap::before{animation:none!important}.cm-svg.run .cm-crank,.cm-svg.run .cm-caps,.tr-side,.tr-verd,.tr-res,.tr-ok{animation:none}}
 `;
   document.head.appendChild(st);
