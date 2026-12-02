@@ -55,7 +55,7 @@ function fdxHTML() {
   const t = fdxTeam(), rest = fdxAll().filter(k => !t.includes(k));
   const lv = k => (S.prog && S.prog[k] ? S.prog[k].lvl || 1 : 1);
   rest.sort((a, b) => lv(b) - lv(a));
-  const hint = fdxPick ? `Qui laisse sa place à <b>${esc(CHARS[fdxPick].name)}</b> ? Touchez-le.` : 'Touchez un compagnon rangé pour le prendre dans l’équipe.';
+  const hint = fdxPick ? `Qui laisse sa place à <b>${esc(CHARS[fdxPick].name)}</b> ? Touchez-le.` : 'Touchez un compagnon pour voir sa fiche.';
   let h = `<div class="fdx"><span class="eco-kick">Vos compagnons</span><h2>Familidex</h2><p class="fdx-hint${fdxPick ? ' on' : ''}">${hint}</p>`;
   h += `<h3 class="fdx-h">Équipe <small>${t.length}/${FDX_MAX} · ils voyagent</small></h3><div class="fdx-team${fdxPick ? ' choose' : ''}">${t.map(k => fdxCard(k, 'out')).join('')}${t.length < FDX_MAX ? Array.from({ length: FDX_MAX - t.length }, () => `<button class="fdx-c empty" data-fdx="free:"><span>Place libre</span></button>`).join('') : ''}</div>`;
   h += `<h3 class="fdx-h">Rangés <small>${rest.length}</small></h3>`;
@@ -63,20 +63,37 @@ function fdxHTML() {
   return h + `<div class="cp-acts">${fdxPick ? '<button class="btn cream" data-fdx="cancel:">Annuler</button>' : ''}<button class="btn cream" data-closemodal="1">Fermer</button></div></div>`;
 }
 function fdxOpen() { showModal(fdxHTML()); }
+// v226 : toucher un compagnon montre sa fiche (niveau, espèce, couleurs, métier…) ; de là, on le prend dans l'équipe
+function fdxInfoHTML(k) {
+  const ch = CHARS[k], c = S.comps[k] || {}, p = (S.prog && S.prog[k]) || { lvl: 1, xp: 0 }, r = c.rarity || 0, inT = fdxTeam().includes(k), sp = eqCall(() => spOf(k), '');
+  const need = eqCall(() => needXP(p.lvl || 1), 0), f = need ? Math.min(1, (p.xp || 0) / need) : 0;
+  const job = eqCall(() => (typeof atJobOf === 'function' ? atJobOf(k) : ''), ''), awk = eqCall(() => ecoAwk(sp), 0);
+  const pal = c.genes && c.genes.pal, form = pal === 'capsule_or' ? 'Brillant ✨' : pal === 'capsule' ? 'Étoilé' : '';
+  let img = ''; try { img = drawChar(k, S.outfits && S.outfits[k], 'rire', 'fdi' + uidGen()); } catch (e) { try { img = `<img src="${portraitURI(k)}" alt="">`; } catch (er) {} }
+  const row = (a, b) => b ? `<div class="fdi-r"><span>${a}</span><b>${b}</b></div>` : '';
+  let h = `<div class="fdi" style="--rc:${RARC[r]};--tint:${eqCall(() => spTint(k), '#fff3dc')}"><span class="fdi-art">${img}</span><b class="fdi-nm">${esc(ch ? ch.name : '?')}</b><span class="fdi-rar">${RARITY[r]}${form ? ' · ' + form : ''}</span>`;
+  h += `<div class="fdi-lv"><b>Niveau ${p.lvl || 1}</b><span class="fdi-bar"><i style="width:${(f * 100).toFixed(0)}%"></i></span><small>${p.xp || 0} / ${need} XP</small></div>`;
+  h += `<div class="fdi-rows">${row('Espèce', esc(eqCall(() => spName(sp), '')))}${row('Couleurs', esc(eqCall(() => genesText(c), '')))}${row('Métier', esc(job))}${awk ? row('Éveil', '★'.repeat(awk) + ` (+${awk * 5} % portée et butin)`) : ''}${row('Statut', inT ? (S.trips && S.trips[k] ? 'En voyage' : 'Dans l’équipe') : 'Rangé au Familidex')}</div>`;
+  h += `<div class="cp-acts">${inT ? `<button class="btn gold" data-fdx="fiche:${k}">Fiche complète</button>` : `<button class="btn green" data-fdx="take:${k}">Prendre dans l’équipe</button>`}<button class="btn cream" data-fdx="back:">Retour</button></div></div>`;
+  return h;
+}
 document.addEventListener('click', ev => {
   const el = ev.target.closest && ev.target.closest('[data-fdx],[data-fdx-open]'); if (!el) return;
   ev.stopPropagation();
   if (el.dataset.fdxOpen) { fdxPick = null; fdxOpen(); return; }
   const [a, k] = el.dataset.fdx.split(':');
   if (a === 'cancel') { fdxPick = null; fdxOpen(); return; }
-  if (a === 'in') { if (fdxTeam().length < FDX_MAX) { fdxSwap(k, null); fdxOpen(); return; } fdxPick = fdxPick === k ? null : k; fdxOpen(); return; }
+  if (a === 'back') { fdxOpen(); return; }
+  if (a === 'fiche') { $('modal').hidden = true; selectComp(k); if (typeof openCompagnons === 'function') openCompagnons('talents'); return; }
+  if (a === 'take') { if (fdxTeam().length < FDX_MAX) { fdxSwap(k, null); fdxOpen(); return; } fdxPick = k; fdxOpen(); return; }
+  if (a === 'in') { if (fdxPick) { fdxPick = fdxPick === k ? null : k; fdxOpen(); return; } showModal(fdxInfoHTML(k)); return; }
   if (a === 'free') { if (fdxPick) { fdxSwap(fdxPick, null); fdxOpen(); } return; }
   if (a === 'out') {
     if (fdxPick) {
       if (S.trips && S.trips[k]) { toast(`${CHARS[k].name} est en voyage : choisissez quelqu’un d’autre.`); return; }
       fdxSwap(fdxPick, k); fdxOpen(); return;
     }
-    toast('Touchez d’abord un compagnon rangé, en dessous.'); return;
+    showModal(fdxInfoHTML(k)); return;
   }
 }, true);
 
@@ -114,6 +131,16 @@ try { fdxInit(); } catch (e) {}
 .fdx-c b{font:800 12px var(--display);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fdx-c small{font-size:9.5px;color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fdx-st{position:absolute;top:-6px;right:-4px;font-style:normal;font:800 9px var(--display);background:#7fb0ea;color:#fff;border-radius:99px;padding:1px 5px}
+.fdi{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.fdi-art{width:150px;height:150px;border-radius:50%;background:var(--tint);border:4px solid var(--rc);display:grid;place-items:center;overflow:hidden;box-shadow:0 0 18px color-mix(in srgb,var(--rc) 50%,transparent)}
+.fdi-art svg,.fdi-art img{width:92%;height:92%}
+.fdi-nm{font:800 24px var(--display);margin-top:4px}
+.fdi-rar{font:800 12px var(--display);color:var(--rc);text-transform:uppercase;letter-spacing:.06em}
+.fdi-lv{width:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;background:#faf6ee;border-radius:12px;padding:7px 10px;margin-top:4px}
+.fdi-lv b{font:800 15px var(--display)}.fdi-lv small{font-size:11px;color:var(--ink2)}
+.fdi-bar{height:10px;border-radius:99px;background:#e8dfcc;overflow:hidden}.fdi-bar i{display:block;height:100%;background:linear-gradient(90deg,#8be09d,#45a85c)}
+.fdi-rows{width:100%;display:flex;flex-direction:column;gap:3px}
+.fdi-r{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-bottom:1.5px dashed var(--line);font-size:13px;text-align:right}.fdi-r span{color:var(--ink2);text-align:left}
 .fdx-c.empty{border-style:dashed;border-color:var(--line);min-height:96px;justify-content:center;color:var(--ink2);font-size:11px}
 `;
   document.head.appendChild(st);
