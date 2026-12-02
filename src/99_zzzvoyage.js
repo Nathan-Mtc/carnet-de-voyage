@@ -153,3 +153,14 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
   document.head.appendChild(st);
 })();
 window.__gv = { open: gvOpen, info: gvInfo };
+
+// v228 : le joueur ne veut plus d'encadré permanent sur la carte : le bandeau (chapitre + grand voyage) disparaît.
+// Le grand voyage s'ouvre depuis Quêtes › Histoire (gros bouton en haut).
+if (typeof cmGoal === 'function') cmGoal = (orig => function () { const r = orig.apply(this, arguments); gv$(() => { const g = document.getElementById('cmGoal'); if (g) g.hidden = true; }); return r; })(cmGoal);
+if (typeof QM_HTML !== 'undefined' && QM_HTML.hist) QM_HTML.hist = (orig => function () {
+  const h = orig.apply(this, arguments), I = gv$(gvInfo, null);
+  const sub = I && I.cur ? `${esc(gvNm(I.cur))}${I.gate ? ` · 👑 gardien niv. ${I.lvRec}` : ''}` : 'Le but du jeu';
+  return `<button class="gv-qbtn" data-gvopen="1"><span>🌍</span><span><b>Le grand voyage</b><small>${sub}</small></span><i>›</i></button>` + h;
+})(QM_HTML.hist);
+window.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-gvopen]'); if (!b) return; ev.stopPropagation(); gv$(() => { $('modal').hidden = true; }); gvOpen(); }, true);
+(() => { const st = document.createElement('style'); st.textContent = `#cmGoal{display:none!important}.gv-qbtn{width:100%;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 14px;border-radius:18px;border:3px solid var(--ink);background:linear-gradient(120deg,#3a2f86,#6a5fd0);color:#fff;cursor:pointer;font:inherit;text-align:left;box-shadow:0 4px 0 var(--ink)}.gv-qbtn>span:first-child{font-size:30px}.gv-qbtn span{display:flex;flex-direction:column}.gv-qbtn b{font:800 18px var(--display)}.gv-qbtn small{font-size:12px;color:#ffe08a}.gv-qbtn i{margin-left:auto;font-style:normal;font-size:24px}`; document.head.appendChild(st); })();
