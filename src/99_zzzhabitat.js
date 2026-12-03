@@ -192,10 +192,14 @@ pickPoint = (orig => function (lon, lat) {
   if (S.trips[S.sel]) return orig.apply(this, arguments);
   // un vrai lieu juste sous le doigt : on le garde
   const near = hab$(() => { const p = map.project([lon, lat]); let bd = 1e9; for (const P of PLACES) { const q = map.project([P.lon, P.lat]), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) bd = d; } return bd; }, 1e9);
-  const N = near > 26 ? hab$(() => natAt(lon, lat), null) : null;
-  if (!N) return orig.apply(this, arguments);
-  const T = NAT_TXT[N.cat] || ['🌿', 'Nature'], town = hab$(() => { let b = null, bd = 1e9; for (const P of PLACES) { const d = kmBetween({ lon, lat }, P); if (d < bd) { bd = d; b = P; } } return b && bd < 60 ? b.name : ''; }, '');
-  const name = N.name ? (N.cat === 'montagne' || /^(lac|étang|forêt|bois|parc|rivière|le |la |l’|l')/i.test(N.name) ? N.name : `${T[1]} · ${N.name}`) : `${T[1]}${town ? ` près de ${town}` : ''}`;
+  if (near <= 26) return orig.apply(this, arguments);
+  // v237 : le nom du vrai village le plus proche (et non la grande ville du jeu la plus proche, parfois à 150 km)
+  const town = hab$(() => { let b = null, bd = 1e9; for (const c of geoLayersCities()) { const d = kmBetween({ lon, lat }, { lon: c.lon, lat: c.lat }); if (d < bd) { bd = d; b = c; } } return b && bd < 40 ? b.n : ''; }, '');
+  let N = hab$(() => natAt(lon, lat), null);
+  if (!N) { if (!hab$(() => isLand(lon, lat), true)) return orig.apply(this, arguments); N = { cat: 'campagne', name: '', wild: 1 }; } // la carte ne dit rien : un coin de campagne, au bon endroit
+  const T = N.wild ? ['🌿', 'Coin de nature'] : (NAT_TXT[N.cat] || ['🌿', 'Nature']);
+  const zn = hab$(() => { const Z = rgZoneAt(lon, lat); if (Z && Z.n) return Z.n; const R = regionAt(lon, lat); return R ? (R.short || R.name) : ''; }, '');
+  const name = N.name ? (N.cat === 'montagne' || /^(lac|étang|forêt|bois|parc|rivière|le |la |l’|l')/i.test(N.name) ? N.name : `${T[1]} · ${N.name}`) : `${T[1]}${town ? ` près de ${town}` : zn ? ` · ${zn}` : ''}`;
   const POIC = { lac: 'etang', montagne: 'belvedere', rocher: 'belvedere', neige: 'glacier' }; // des types de lieu que tout le jeu connaît déjà
   plan.dest = { id: null, name: `${T[0]} ${name}`, country: '', lat, lon, tags: NAT_TAGS[N.cat] || ['campagne'], special: null, cat: POIC[N.cat] || N.cat, nat: N.cat };
   openSheet('voyage'); drawMarks();
