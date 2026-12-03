@@ -313,6 +313,7 @@ function tick(dtReal) {
 }
 function collect() {
   const k = S.sel, t = S.trips[k]; if (!t) return;
+  if (typeof lootTrim === 'function') { try { lootTrim(t, k); } catch (e) {} } // v229 : 3 à 5 sortes d'objets par voyage (99_zzzbutin.js)
   const ev = typeof todayEvent === 'function' ? todayEvent() : null, extra = [];
   const newNames = new Set(t.bag.filter(i => !S.dex[i.name]).map(i => i.name));
   if (t.dayBonus) { // bonus du premier voyage du jour : un objet peu commun ou mieux
