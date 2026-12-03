@@ -6,17 +6,34 @@
 const hab$ = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
 function habSt() { if (!S.hab || typeof S.hab !== 'object') S.hab = {}; const s = S.hab; s.got = s.got || {}; s.meet = s.meet || {}; return s; }
 const habById = id => HAB_SP.find(h => h.id === id);
-function habOf(place) { if (!place) return null; const c = place.cat || (place.osm && place.osm.subclass === 'bakery' ? 'boulangerie' : ''); return HAB_SP.find(h => h.cat === c) || null; }
+// v231 : quels familiers vivent là ? (région, coin, type de lieu ; les rares autour d'un endroit précis)
+const HAB_ALT = { lac: ['plage', 'etang'], montagne: ['belvedere', 'sentier', 'glacier'], neige: ['glacier'], rocher: ['belvedere', 'sentier'], campagne: ['campagne', 'ferme', 'sentier'], foret: ['foret', 'sentier', 'parc'] };
+function habCands(place) {
+  if (!place || place.lon == null) return [];
+  const c = place.cat || (place.osm && place.osm.subclass === 'bakery' ? 'boulangerie' : '');
+  const R = hab$(() => regionAt(place.lon, place.lat), null), Z = hab$(() => rgZoneAt(place.lon, place.lat), null);
+  return HAB_SP.filter(h => {
+    if (h.reg && (!R || R.id !== h.reg)) return false;
+    if (h.zone && (!Z || Z.id !== h.zone)) return false;
+    if (h.at) return hab$(() => kmBetween(place, { lon: h.at[0], lat: h.at[1] }), 999) <= h.at[2];
+    const cats = h.cats || [h.cat]; return !!c && cats.some(x => x === c || (HAB_ALT[x] || []).includes(c));
+  });
+}
+function habOf(place) {
+  const L = habCands(place); if (!L.length) return null;
+  const W = L.map(h => h.rare ? 0.12 : 1), tot = W.reduce((a, b) => a + b, 0); let r = Math.random() * tot;
+  for (let i = 0; i < L.length; i++) { r -= W[i]; if (r <= 0) return L[i]; } return L[L.length - 1];
+}
 const habHas = id => Object.values(S.comps || {}).some(c => c && c.sp === id);
 function habChance(k, bait) { const lv = hab$(() => S.prog[k].lvl || 1, 1); return Math.min(bait ? 0.95 : 0.85, 0.45 + 0.04 * lv + (bait ? 0.3 : 0)); }
-function habBait(h) { return (S.inv || []).find(it => it && !it.equipped && !it.locked && h.bait.test(it.name || '')); }
+function habBait(h) { if (!h.bait) return null; return (S.inv || []).find(it => it && !it.equipped && !it.locked && h.bait.test(it.name || '')); }
 function habArt(id, mood, cls) { try { return drawChar({ sp: id }, null, mood || 'rire', 'hab' + id + uidGen()); } catch (e) { return ''; } }
 
 // ---------- 1. au retour d'un habitat : une chance de rencontre ----------
 GAME.on('trip:return', e => hab$(() => {
   const t = e && e.trip, h = habOf(t && t.dest); if (!h) return;
   const s = habSt(), first = !habHas(h.id) && !s.got[h.id];
-  if (Math.random() >= (first ? 0.6 : 0.3)) return;
+  if (Math.random() >= (h.rare ? 0.25 : first ? 0.6 : 0.3)) return;
   s.pend = { sp: h.id, k: e.who, place: (t.dest && t.dest.name) || '' }; s.meet[h.id] = (s.meet[h.id] || 0) + 1; save();
 }));
 
@@ -30,26 +47,26 @@ function habShow() {
   const c1 = Math.round(habChance(k, false) * 100), c2 = Math.round(habChance(k, true) * 100);
   habK = k;
   showModal(`<div class="hab-m"><span class="eco-kick">Rencontre${P.place ? ' · ' + esc(P.place) : ''}</span>
-  <div class="hab-sc"><span class="hab-pet">${habArt(h.id, 'content')}</span><span class="hab-box">🥖</span></div>
-  <h2>${h.nm === 'Miette' ? 'Une petite souris pointe son museau !' : esc(h.nm) + ' apparaît !'}</h2>
-  <p class="hab-tx">${esc(who)} l’a croisée en sortant de la boulangerie. ${esc(h.clue[0])}</p>
+  <div class="hab-sc"><span class="hab-pet">${habArt(h.id, 'content')}</span>${h.id === 'miette' ? '<span class="hab-box">🥖</span>' : ''}</div>
+  <h2>${h.id === 'miette' ? 'Une petite souris pointe son museau !' : `${esc(h.art.charAt(0).toUpperCase() + h.art.slice(1))} apparaît !`}${h.rare ? ' <span class="hab-rare">★ rare</span>' : ''}</h2>
+  <p class="hab-tx">${esc(who)} l’a croisé${h.fem ? 'e' : ''} ${h.sec === 'ville' ? 'en sortant' : 'en chemin'}. ${esc(h.clue[0] || '')}</p>
   <div class="hab-acts">${bait ? `<button class="btn gold" data-hab="bait"><b>Lui offrir ${esc(bait.name)}</b><small>${c2} % de chances</small></button>` : ''}
   <button class="btn green" data-hab="try"><b>Apprivoiser</b><small>${c1} % de chances</small></button>
   <button class="btn cream sm" data-hab="leave">La laisser partir</button></div>
-  ${bait ? '' : `<p class="small hab-tip">Astuce : avec ${esc(h.baitNm)} dans le sac, c’est bien plus facile.</p>`}</div>`);
+  ${bait || !h.baitNm ? '' : `<p class="small hab-tip">Astuce : avec ${esc(h.baitNm)} dans le sac, c’est bien plus facile.</p>`}</div>`);
 }
 function habTry(useBait) {
   const s = habSt(), P = s.pend; if (!P) return; const h = habById(P.sp), k = habK || S.sel;
   let bait = null; if (useBait) { bait = habBait(h); if (bait) S.inv = S.inv.filter(it => it !== bait); }
   const ok = Math.random() < habChance(k, !!bait);
   s.pend = null;
-  if (!ok) { save(); showModal(`<div class="hab-m"><div class="hab-sc"><span class="hab-pet hab-hide">${habArt(h.id, 'content')}</span><span class="hab-box">🥖</span></div><h2>Elle retourne se cacher…</h2><p class="hab-tx">${bait ? 'Elle a grignoté le pain, mais elle est encore timide.' : 'Elle est encore un peu timide.'} Revenez une autre fois à la boulangerie : elle vous reconnaîtra.</p><div class="cp-acts"><button class="btn cream" data-closemodal="1">D’accord</button></div></div>`); return; }
+  if (!ok) { save(); showModal(`<div class="hab-m"><div class="hab-sc"><span class="hab-pet hab-hide">${habArt(h.id, 'content')}</span></div><h2>${h.fem ? 'Elle' : 'Il'} retourne se cacher…</h2><p class="hab-tx">${bait ? 'Le cadeau est mangé, mais c’est encore un peu timide.' : 'Encore un peu timide.'} Revenez une autre fois : on vous reconnaîtra.</p><div class="cp-acts"><button class="btn cream" data-closemodal="1">D’accord</button></div></div>`); return; }
   const before = new Set(Object.keys(S.comps));
   addComp({ sp: h.id, from: { how: 'rencontre', place: P.place } });
   const id = Object.keys(S.comps).find(x => !before.has(x)), c = id && S.comps[id];
   s.got[h.id] = (s.got[h.id] || 0) + 1; save();
   const inTeam = hab$(() => teamIds().includes(id), false);
-  showModal(`<div class="hab-m win"><span class="eco-kick">Nouveau familier</span><div class="hab-sc"><span class="hab-rays"></span><span class="hab-pet hab-pop">${hab$(() => drawChar(id, null, 'rire', 'habw' + uidGen()), habArt(h.id))}</span></div><h2>${esc(c ? c.name : h.nm)} vous suit !</h2><p class="hab-tx">${inTeam ? 'Elle rejoint votre équipe.' : 'Votre équipe est complète : elle vous attend dans le Familidex 📖.'}</p><div class="cp-acts"><button class="btn green" data-closemodal="1">Bienvenue !</button></div></div>`);
+  showModal(`<div class="hab-m win"><span class="eco-kick">Nouveau familier</span><div class="hab-sc"><span class="hab-rays"></span><span class="hab-pet hab-pop">${hab$(() => drawChar(id, null, 'rire', 'habw' + uidGen()), habArt(h.id))}</span></div><h2>${esc(c ? c.name : h.nm)} vous suit !</h2><p class="hab-tx">${inTeam ? 'Rejoint votre équipe !' : 'Votre équipe est complète : rendez-vous dans le Familidex 📖.'}</p><div class="cp-acts"><button class="btn green" data-closemodal="1">Bienvenue !</button></div></div>`);
   try { confetti(false); } catch (e) {}
 }
 document.addEventListener('click', ev => {
@@ -65,15 +82,42 @@ document.addEventListener('click', ev => {
 
 // ---------- 3. la page « Habitats du quartier » du Familidex ----------
 if (typeof fdxHTML === 'function') fdxHTML = (orig => function () {
-  const h = orig.apply(this, arguments);
-  const cards = HAB_SP.map(f => { const got = habHas(f.id); return `<button class="hab-c ${got ? 'got' : 'no'}" data-habinfo="${f.id}"><span class="hab-ci">${habArt(f.id, got ? 'rire' : 'content')}${got ? '' : '<em>?</em>'}</span><b>${got ? esc(f.nm) : '???'}</b><small>vit dans ${esc(f.lieu)}</small></button>`; }).join('');
-  const n = HAB_SP.filter(f => habHas(f.id)).length;
-  return h.replace('<h3 class="fdx-h">Équipe', `<h3 class="fdx-h">Habitats du quartier <small>${n}/${HAB_SP.length}</small></h3><div class="hab-row">${cards}</div><h3 class="fdx-h">Équipe`);
+  const h = orig.apply(this, arguments), rid = habRegNow(), L = HAB_SP.filter(f => f.reg === rid); if (!L.length) return h;
+  const n = L.filter(f => habHas(f.id)).length;
+  return h.replace('<h3 class="fdx-h">Équipe', `<button class="hab-fam" data-zrfam="${rid}"><span>🐾</span><span><b>Familiers de ${esc(gvNm ? gvNm(rid) : rid)}</b><small>${n}/${L.length} découverts · voir les silhouettes</small></span><i>›</i></button><h3 class="fdx-h">Équipe`);
 })(fdxHTML);
+function habRegNow() { return hab$(() => (rcFront() || rgHome()).id, null) || hab$(() => rgHome().id, 'ara'); }
+
+// ---------- 4. le carnet de région : « Tampons » | « Familiers » ----------
+let habFamMode = false;
+function habFamHTML(rid) {
+  const L = HAB_SP.filter(f => f.reg === rid), n = L.filter(f => habHas(f.id)).length;
+  let h = `<p class="zr-sum"><b>${n}/${L.length} familiers découverts</b> · touchez une silhouette pour savoir où la chercher</p>`;
+  for (const [sec, ico, tn] of HAB_SEC) {
+    const G = L.filter(f => f.sec === sec).sort((a, b) => (a.rare || 0) - (b.rare || 0)); if (!G.length) continue;
+    const k = G.filter(f => habHas(f.id)).length;
+    h += `<h4 class="zr-th">${ico} ${esc(tn)} <small>${k}/${G.length}</small></h4><div class="hab-grid">${G.map(f => { const got = habHas(f.id); return `<button class="hab-c ${got ? 'got' : 'no'}${f.rare ? ' rare' : ''}" data-habinfo="${f.id}">${f.rare ? '<i class="hab-st">★</i>' : ''}<span class="hab-ci">${habArt(f.id, got ? 'rire' : 'content')}${got ? '' : '<em>?</em>'}</span><b>${got ? esc(f.nm) : '???'}</b><small>${esc(f.rare ? f.lieu.replace(/^très rare · /, '') : f.lieu)}</small></button>`; }).join('')}</div>`;
+  }
+  return h;
+}
+if (typeof zrHTML === 'function') zrHTML = (orig => function (rid) {
+  const h = orig.apply(this, arguments), id = hab$(() => zrCur, rid), L = HAB_SP.filter(f => f.reg === id);
+  if (!L.length) return h;
+  const n = L.filter(f => habHas(f.id)).length;
+  const sw = `<div class="hab-sw"><button class="${habFamMode ? '' : 'on'}" data-zrfam="0">📒 Tampons</button><button class="${habFamMode ? 'on' : ''}" data-zrfam="${id}">🐾 Familiers <small>${n}/${L.length}</small></button></div>`;
+  if (!habFamMode) return h.replace('<div class="zr-bar">', sw + '<div class="zr-bar">');
+  // mode familiers : on garde l'en-tête et les onglets de régions, on remplace le reste
+  const cut = h.indexOf('<div class="zr-bar">'); if (cut < 0) return h;
+  return h.slice(0, cut) + sw + habFamHTML(id) + '</div>';
+})(zrHTML);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-zrfam]'); if (!b) return; ev.stopPropagation();
+  const v = b.dataset.zrfam; habFamMode = v !== '0'; zrPage(v !== '0' ? v : null);
+}, true);
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-habinfo]'); if (!b) return; ev.stopPropagation();
   const f = habById(b.dataset.habinfo); if (!f) return;
-  toast(habHas(f.id) ? `${f.nm} : ${f.bio}` : `Envoyez un compagnon dans ${f.lieu} : ${f.clue[1].charAt(0).toLowerCase() + f.clue[1].slice(1)}`);
+  toast(habHas(f.id) ? `${f.nm} : ${f.art}.` : f.rare ? `${f.lieu.replace('très rare · ', 'Très rare : à chercher autour de ')}.` : `Envoyez un compagnon dans ${f.lieu}${f.zone ? '' : ' de la région'} : on peut y croiser ${f.art}.`);
 }, true);
 
 (() => {
@@ -95,6 +139,15 @@ document.addEventListener('click', ev => {
 .hab-acts{display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px;margin-top:6px}
 .hab-acts .btn{display:flex;flex-direction:column;align-items:center}.hab-acts .btn small{font-weight:700;opacity:.85}
 .hab-tip{margin:2px 0 0;color:var(--ink2)}
+.hab-rare{font:800 12px var(--display);color:#fff;background:${'#b58ce8'};border-radius:99px;padding:2px 8px;vertical-align:middle}
+.hab-fam{width:100%;display:flex;align-items:center;gap:10px;margin:4px 0;padding:9px 12px;border-radius:16px;border:2.5px solid var(--ink);background:linear-gradient(120deg,#fff4cf,#f1e9ff);cursor:pointer;font:inherit;color:var(--ink);text-align:left;box-shadow:0 3px 0 var(--ink)}
+.hab-fam>span:first-child{font-size:26px}.hab-fam span{display:flex;flex-direction:column}.hab-fam b{font:800 15px var(--display)}.hab-fam small{font-size:11.5px;color:var(--ink2)}.hab-fam i{margin-left:auto;font-style:normal;font-size:22px}
+.hab-sw{display:flex;gap:6px;background:#efe6d3;border-radius:99px;padding:4px;margin:6px 0}
+.hab-sw button{flex:1;border:0;background:none;border-radius:99px;padding:7px;font:800 14px var(--display);color:var(--ink2);cursor:pointer}.hab-sw button.on{background:#fff;color:var(--ink);box-shadow:0 2px 0 rgba(74,53,40,.18)}
+.hab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-bottom:8px}
+.hab-c.rare{border-color:#b58ce8}.hab-c.rare.no{background:#f4effc}
+.hab-st{position:absolute;top:-6px;right:-4px;font-style:normal;font:800 12px var(--display);color:#fff;background:#b58ce8;border-radius:99px;padding:1px 6px}
+.hab-c{position:relative}
 .hab-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
 .hab-c{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border-radius:14px;background:#fffaf0;border:2.5px solid #e9c46a;cursor:pointer;font:inherit;color:var(--ink)}
 .hab-c.no{border-style:dashed;border-color:var(--line);background:#f6f1e6}
@@ -105,4 +158,4 @@ document.addEventListener('click', ev => {
 `;
   document.head.appendChild(st);
 })();
-window.__hab = { force: (k) => { habSt().pend = { sp: 'miette', k: k || S.sel, place: 'Boulangerie du coin' }; habShow(); }, st: () => habSt(), draw: id => habArt(id || 'miette'), ears: e => { SPECIES.miette.parts.ears = e; } };
+window.__hab = { force: (k) => { habSt().pend = { sp: 'miette', k: k || S.sel, place: 'Boulangerie du coin' }; habShow(); }, st: () => habSt(), draw: id => habArt(id || 'miette'), ids: () => HAB_SP.map(h => h.id), cands: (lon, lat, cat) => habCands({ lon, lat, cat }).map(h => h.id), reg: (lon, lat) => hab$(() => regionAt(lon, lat).id, null), ears: e => { SPECIES.miette.parts.ears = e; } };
