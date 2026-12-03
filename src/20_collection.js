@@ -78,6 +78,8 @@ const SP_INFO = {
 };
 // v161 : les nouvelles espèces (02_faune_dessin.js) avant de relire les compagnons sauvegardés
 if (typeof FA_SP !== 'undefined') FA_SP.forEach(f => { if (!SP_IDS.includes(f.id)) SP_IDS.push(f.id); if (!SP_INFO[f.id]) SP_INFO[f.id] = faInfo(f); });
+// v230 : familiers du quotidien (02_habitats.js) : fiche d'espèce, mais PAS dans SP_IDS (ni Portail, ni boutique)
+if (typeof HAB_SP !== 'undefined') HAB_SP.forEach(f => { if (!SP_INFO[f.id]) SP_INFO[f.id] = faInfo(f); });
 const COMP_FROM = { depart: 'Compagnon de départ', oeuf: 'Né d’un œuf', rencontre: 'Rencontré en chemin', magasin: 'Adopté au magasin', quete: 'Reçu en récompense', croisement: 'Né à la nurserie' };
 
 // ---------- fonctions de base (déclarations : utilisables par les fichiers chargés avant celui-ci) ----------
