@@ -47145,6 +47145,48 @@ document.addEventListener('click', ev => {
 })();
 window.__hab = { force: (k) => { habSt().pend = { sp: 'miette', k: k || S.sel, place: 'Boulangerie du coin' }; habShow(); }, st: () => habSt(), draw: id => habArt(id || 'miette'), ids: () => HAB_SP.map(h => h.id), cands: (lon, lat, cat) => habCands({ lon, lat, cat }).map(h => h.id), reg: (lon, lat) => hab$(() => regionAt(lon, lat).id, null), ears: e => { SPECIES.miette.parts.ears = e; } };
 
+// ================= v235 · TOUCHER LA NATURE SUR LA CARTE =================
+// Toucher une forêt, un lac, une rivière, un sommet, un glacier, des vignes… : le jeu lit ce qu'il y a VRAIMENT à cet endroit
+// (couches déjà dessinées de la carte) au lieu d'inventer un « Coin sauvage ». La balade part comme un voyage normal ;
+// au retour, on peut croiser un familier de ce paysage. Si un village est juste sous le doigt, on garde le village.
+const NAT_LC = { wood: 'foret', forest: 'foret', grass: 'campagne', meadow: 'campagne', scrub: 'campagne', heath: 'campagne', farmland: 'campagne', ice: 'neige', glacier: 'neige', rock: 'rocher', wetland: 'etang', vineyard: 'vigne', orchard: 'verger', sand: 'plage', beach: 'plage' };
+const NAT_TXT = { foret: ['🌲', 'Forêt'], campagne: ['🌼', 'Prairie'], neige: ['🏔️', 'Glacier'], rocher: ['⛰️', 'Rochers'], etang: ['🪷', 'Étang'], vigne: ['🍇', 'Vignes'], verger: ['🍎', 'Vergers'], plage: ['🏖️', 'Plage'], lac: ['💧', 'Lac'], riviere: ['🏞️', 'Rivière'], montagne: ['⛰️', 'Sommet'] };
+const NAT_TAGS = { foret: ['foret'], campagne: ['campagne'], neige: ['neige', 'montagne'], rocher: ['montagne'], etang: ['lac'], vigne: ['campagne'], verger: ['campagne'], plage: ['mer'], lac: ['lac'], riviere: ['lac', 'campagne'], montagne: ['montagne'] };
+function natAt(lon, lat) {
+  if (typeof map === 'undefined' || !map || !map.queryRenderedFeatures || !map.getLayer || !map.getLayer('lc')) return null;
+  const p = map.project([lon, lat]), box = r => [[p.x - r, p.y - r], [p.x + r, p.y + r]];
+  const q = (r, layers) => hab$(() => map.queryRenderedFeatures(box(r), { layers: layers.filter(l => map.getLayer(l)) }), []);
+  const nm = f => f && f.properties && (f.properties['name:fr'] || f.properties.name || f.properties.name_int) || '';
+  // 1. un sommet sous le doigt
+  const pk = q(14, ['peak'])[0];
+  if (pk && nm(pk)) { const e = pk.properties.ele; return { cat: 'montagne', name: `${nm(pk)}${e ? ` (${Math.round(e).toLocaleString('fr-FR')} m)` : ''}` }; }
+  // 2. de l'eau
+  const w = q(3, ['water'])[0];
+  if (w) { const c = w.properties.class; if (c === 'ocean' || c === 'sea') return null; const lab = q(70, ['water-name'])[0], ww = q(6, ['waterway'])[0];
+    if (c === 'river' || (ww && !lab)) return { cat: 'riviere', name: nm(ww) || nm(lab) || '' };
+    return { cat: c === 'pond' ? 'etang' : 'lac', name: nm(lab) || '' }; }
+  const ww = q(5, ['waterway'])[0]; if (ww) return { cat: 'riviere', name: nm(ww) };
+  // 3. un parc naturel, puis ce qui pousse là
+  const pa = q(2, ['park'])[0], lc = q(2, ['lc'])[0];
+  let cat = lc ? (NAT_LC[lc.properties.subclass] || NAT_LC[lc.properties.class]) : null;
+  if (!cat && pa) cat = 'foret';
+  if (!cat) return null;
+  return { cat, name: nm(pa) || '' };
+}
+pickPoint = (orig => function (lon, lat) {
+  if (S.trips[S.sel]) return orig.apply(this, arguments);
+  // un vrai lieu juste sous le doigt : on le garde
+  const near = hab$(() => { const p = map.project([lon, lat]); let bd = 1e9; for (const P of PLACES) { const q = map.project([P.lon, P.lat]), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) bd = d; } return bd; }, 1e9);
+  const N = near > 26 ? hab$(() => natAt(lon, lat), null) : null;
+  if (!N) return orig.apply(this, arguments);
+  const T = NAT_TXT[N.cat] || ['🌿', 'Nature'], town = hab$(() => { let b = null, bd = 1e9; for (const P of PLACES) { const d = kmBetween({ lon, lat }, P); if (d < bd) { bd = d; b = P; } } return b && bd < 60 ? b.name : ''; }, '');
+  const name = N.name ? (N.cat === 'montagne' || /^(lac|étang|forêt|bois|parc|rivière|le |la |l’|l')/i.test(N.name) ? N.name : `${T[1]} · ${N.name}`) : `${T[1]}${town ? ` près de ${town}` : ''}`;
+  const POIC = { lac: 'etang', montagne: 'belvedere', rocher: 'belvedere', neige: 'glacier' }; // des types de lieu que tout le jeu connaît déjà
+  plan.dest = { id: null, name: `${T[0]} ${name}`, country: '', lat, lon, tags: NAT_TAGS[N.cat] || ['campagne'], special: null, cat: POIC[N.cat] || N.cat, nat: N.cat };
+  openSheet('voyage'); drawMarks();
+})(pickPoint);
+window.__hab.nat = natAt; window.__hab.pick = (lon, lat) => { pickPoint(lon, lat); return plan.dest && plan.dest.name + ' / ' + plan.dest.cat; };
+
 // ================= v227 · LE GRAND VOYAGE : LE BUT DU JEU EN UNE IMAGE =================
 // Le joueur (02/12) : « visuellement on ne comprend pas l'objectif global du jeu : on voit une carte, mais on fait quoi, pourquoi ? »
 // « Comme Pokémon : on s'améliore parce que les ennemis sont plus forts. Ici, c'est quoi notre truc ? »
