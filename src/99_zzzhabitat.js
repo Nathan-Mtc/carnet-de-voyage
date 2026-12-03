@@ -200,4 +200,17 @@ pickPoint = (orig => function (lon, lat) {
   plan.dest = { id: null, name: `${T[0]} ${name}`, country: '', lat, lon, tags: NAT_TAGS[N.cat] || ['campagne'], special: null, cat: POIC[N.cat] || N.cat, nat: N.cat };
   openSheet('voyage'); drawMarks();
 })(pickPoint);
-window.__hab.nat = natAt; window.__hab.pick = (lon, lat) => { pickPoint(lon, lat); return plan.dest && plan.dest.name + ' / ' + plan.dest.cat; };
+window.__hab.nat = natAt; window.__hab.cells = () => Object.keys(exState().c).length; window.__hab.pick = (lon, lat) => { pickPoint(lon, lat); return plan.dest && plan.dest.name + ' / ' + plan.dest.cat; };
+
+// v236 : lien d'essai ?decouvrir=10 : lève la brume sur les N coins les plus proches de la région de départ (une fois par nombre et par partie)
+(() => { try {
+  const n = +(new URLSearchParams(location.search).get('decouvrir') || 0); if (!(n > 0 && n <= 80)) return;
+  setTimeout(() => hab$(() => {
+    const s = habSt(); s.gifts = s.gifts || {}; if (s.gifts['z' + n]) return; s.gifts['z' + n] = 1;
+    const h = homeObj(), R = regionAt(h.lon, h.lat), X = exState();
+    const pts = RG_ZPTS.filter(p => RG_ZONES[p[2]] && RG_ZONES[p[2]].r === (R && R.id)).map(p => ({ c: exCellOf(p[0], p[1]), d: kmBetween(h, { lon: p[0], lat: p[1] }) }))
+      .filter(p => !X.c[p.c]).sort((a, b) => a.d - b.d);
+    const ids = [...new Set(pts.map(p => p.c))].slice(0, n);
+    exReveal(ids); save(); toast(`🗺️ ${ids.length} nouveaux coins de ${R ? (R.short || R.name) : 'la région'} sortent de la brume !`);
+  }), 3000);
+} catch (e) {} })();
