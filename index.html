@@ -2691,52 +2691,6 @@ const HAB_SEC = [['ville', '🏘️', 'En ville'], ['foret', '🌲', 'Forêts'],
   if (SPECIES.echasse) SPECIES.echasse.parts.snout = 'cigogne';
 }
 
-// ================= v233 · DES SILHOUETTES DIFFÉRENTES (pas que des têtes rondes) =================
-// Le joueur : « ils ont tous la tête hyper ronde ; ils peuvent avoir des physiques différents, je parle de la forme ».
-// Formes de tête (superellipse : n > 2 = plus carrée ; haut/bas = plus étroit ou plus large ; poils = contour ébouriffé),
-// taille de tête et forme du corps propres à chaque espèce.
-{
-  const HF = {
-    poire: { n: 2.2, top: -0.2, bot: 0.14 },            // joues rebondies (hamster, cochon d'Inde, cochon…)
-    ovale: { n: 2.1, top: -0.04, bot: -0.12 },          // haute et fine (lièvre, hermine, furet…)
-    large: { n: 2.7, top: 0.06, bot: -0.06 },           // large et plate (grenouille, tortue, poisson…)
-    museau: { n: 2.15, top: 0.04, bot: -0.3 },          // menton pointu (faon, chevreau, chauve-souris…)
-    lezard: { n: 2.5, top: 0.1, bot: -0.24 },           // tête plate en triangle doux (lézards, salamandres)
-    oeuf: { n: 2.05, top: -0.16, bot: 0.04 },           // en œuf (oiseaux)
-    carre: { n: 3.4, top: 0, bot: 0.04 },               // carrée aux coins doux (castor, veau, blaireau)
-    poils: { n: 2, top: 0, bot: 0, fluff: 0.07 },       // contour tout ébouriffé (bourdon, papillons, luciole)
-  };
-  // [forme, rx, ry, corps, largeur du corps]
-  const SH = {
-    miette: ['poire', 92, 76], moka: ['poire', 90, 74, 'std', 38], pralin: ['poire', 96, 72, 'pear', 46], panier: ['ovale', 82, 80], tomme: ['poire', 102, 74, 'pear', 50],
-    petale: ['poils', 84, 74, 'std', 30], grimoire: ['oeuf', 96, 84, 'round', 46], ticket: ['ovale', 76, 74, 'std', 30], pelouse: ['oeuf', 82, 80, 'round', 42],
-    pinceau: ['lezard', 100, 70, 'std', 34], carillon: ['museau', 84, 74, 'std', 32], menthe: ['lezard', 92, 64, 'std', 32], quenelle: ['poire', 98, 74, 'pear', 48],
-    craie: ['oeuf', 78, 78, 'std', 36], radis: ['museau', 98, 70, 'round', 50], brasse: ['large', 112, 66, 'round', 54], bobine: ['museau', 94, 74, 'round', 46],
-    timbre: ['ovale', 80, 76, 'std', 34], biquette: ['museau', 80, 80, 'std', 36], bouchon: ['carre', 98, 72, 'pear', 46],
-    soierie: ['poils', 82, 72, 'std', 30], lumignon: ['poils', 86, 80, 'round', 44], nacelle: ['poire', 86, 74, 'std', 36], ombrette: ['large', 104, 74, 'round', 50], pastille: ['large', 96, 66, 'round', 50],
-    mousseron: ['museau', 80, 80, 'std', 34], ecorce: ['oeuf', 84, 82, 'std', 38], fougere: ['lezard', 92, 62, 'std', 30], elixir: ['museau', 92, 76],
-    clochette: ['poils', 98, 82, 'round', 54], trefle: ['ovale', 80, 82, 'std', 36], salers: ['carre', 96, 76, 'pear', 48], lavandin: ['oeuf', 80, 80, 'std', 36],
-    brume: ['oeuf', 84, 82, 'round', 46], ricochet: ['oeuf', 80, 82, 'std', 36], echasse: ['oeuf', 76, 80, 'std', 30], nenuphar: ['lezard', 96, 64, 'std', 32],
-    galet: ['oeuf', 86, 80, 'round', 48], buchette: ['carre', 100, 74, 'pear', 50], gentiane: ['oeuf', 80, 80, 'std', 36], neve: ['ovale', 82, 84, 'std', 36],
-    flocon: ['ovale', 74, 74, 'std', 30], lyre: ['oeuf', 86, 82, 'round', 46], seracs: ['oeuf', 90, 84, 'round', 50], muscat: ['poire', 96, 72, 'pear', 48],
-    cerneau: ['oeuf', 82, 82, 'std', 38], basalte: ['lezard', 94, 62, 'std', 30], corniche: ['oeuf', 78, 76, 'std', 32], pouzzolane: ['lezard', 104, 74, 'round', 46], protee: ['large', 96, 64, 'std', 30],
-  };
-  for (const id in SH) {
-    const Sx = SPECIES[id]; if (!Sx) continue; const [f, rx, ry, torso, tw] = SH[id];
-    Sx.hform = HF[f]; Sx.shape = Object.assign({}, Sx.shape, { head: { rx, ry } }, torso ? { torso } : {}, tw ? { tw } : {});
-  }
-  headPath = (orig => function (ch) {
-    const F = ch && SPECIES[ch.sp] && SPECIES[ch.sp].hform; if (!F) return orig.apply(this, arguments);
-    const { rx, ry } = ch.head, N = 56, e = 2 / F.n, pts = [];
-    for (let i = 0; i < N; i++) {
-      const a = i / N * Math.PI * 2, sa = Math.sin(a), ca = Math.cos(a);
-      const px = Math.sign(ca) * Math.pow(Math.abs(ca), e), py = Math.sign(sa) * Math.pow(Math.abs(sa), e);
-      const wk = 1 + (py > 0 ? F.bot * py : F.top * -py), r = F.fluff ? (i % 2 ? 1 + F.fluff : 1) : 1;
-      pts.push([160 + px * rx * wk * r, 150 + py * ry * r]);
-    }
-    return smooth(pts);
-  })(headPath);
-}
 
 // ================= DONNÉES =================
 const PLACES = [
