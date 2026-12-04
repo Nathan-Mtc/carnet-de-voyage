@@ -170,19 +170,18 @@ setTimeout(tyStarterCheck, 4000); setInterval(tyStarterCheck, 15000);
 // Le joueur : « ajouter un voile ou filtre montrant le type de zone, pour mieux comprendre ».
 // Un bouton 🏷️ (colonne de droite) colore la carte par type : rose = Ville, vert = Nature, bleu = Eau, brun = Montagne,
 // blanc-bleu = Glace, avec une petite légende. Désactivé par défaut ; le choix est retenu (S.tyv).
-const TYV_COL = { ville: '#f5a524', nature: '#3fb44a', eau: '#1f7fe0', montagne: '#a8663a', glace: '#e8f6ff' };
+const TYV_COL = { ville: '#efe4cc', nature: '#3fb44a', eau: '#1f7fe0', montagne: '#a8663a', glace: '#e8f6ff' };
 function tyvLayers() {
-  // v244 : ordre corrigé (la ville passait SOUS le vert des pelouses : « la ville est verte ») ; l'orange de la ville est posé
-  // au-dessus de la nature, et tout est inséré juste sous les routes, au-dessus des fonds de carte.
-  const cityZ = ['interpolate', ['linear'], ['zoom'], 9, 0.5, 13, 0.38, 16, 0.3];
+  // v245 : « trop de couleurs ». La ville n'est plus coloriée (c'est la carte normale, beige) : seules la nature, l'eau,
+  // la montagne et la glace ressortent. Et le voile s'efface quand on zoome (à 14, on voit les vraies maisons et les icônes).
+  const fz = v => ['interpolate', ['linear'], ['zoom'], 11, v, 14, 0];
   return [
-    { id: 'tyv-nature', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass', 'farmland', 'scrub', 'wetland'], true, false], paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': 0.3 } },
-    { id: 'tyv-parc', type: 'fill', 'source-layer': 'park', paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': 0.22 } },
-    { id: 'tyv-mont', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['rock'], true, false], paint: { 'fill-color': TYV_COL.montagne, 'fill-opacity': 0.5 } },
-    { id: 'tyv-glace', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['ice'], true, false], paint: { 'fill-color': TYV_COL.glace, 'fill-opacity': 0.85, 'fill-outline-color': '#7ab8e8' } },
-    { id: 'tyv-ville', type: 'fill', 'source-layer': 'landuse', filter: ['match', ['get', 'class'], ['residential', 'commercial', 'retail', 'industrial', 'suburb', 'neighbourhood', 'quarter', 'railway', 'school', 'university', 'college', 'hospital'], true, false], paint: { 'fill-color': TYV_COL.ville, 'fill-opacity': cityZ } },
-    { id: 'tyv-eau', type: 'fill', 'source-layer': 'water', paint: { 'fill-color': TYV_COL.eau, 'fill-opacity': 0.42 } },
-    { id: 'tyv-riv', type: 'line', 'source-layer': 'waterway', paint: { 'line-color': TYV_COL.eau, 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 14, 5] } },
+    { id: 'tyv-nature', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass', 'farmland', 'scrub', 'wetland'], true, false], paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': fz(0.35) } },
+    { id: 'tyv-parc', type: 'fill', 'source-layer': 'park', paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': fz(0.3) } },
+    { id: 'tyv-mont', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['rock'], true, false], paint: { 'fill-color': TYV_COL.montagne, 'fill-opacity': fz(0.5) } },
+    { id: 'tyv-glace', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['ice'], true, false], paint: { 'fill-color': TYV_COL.glace, 'fill-opacity': fz(0.85) } },
+    { id: 'tyv-eau', type: 'fill', 'source-layer': 'water', paint: { 'fill-color': TYV_COL.eau, 'fill-opacity': fz(0.42) } },
+    { id: 'tyv-riv', type: 'line', 'source-layer': 'waterway', paint: { 'line-color': TYV_COL.eau, 'line-opacity': fz(0.7), 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 14, 5] } },
   ];
 }
 function tyvApply() {
@@ -190,6 +189,7 @@ function tyvApply() {
   ty$(() => {
     if (typeof map === 'undefined' || !map || !map.getSource || !map.getSource('omt')) return;
     const L = tyvLayers();
+    if (map.getLayer('tyv-ville')) map.removeLayer('tyv-ville');
     if (on) {
       const st = map.getStyle(), ids = (st.layers || []).map(l => l.id), before = ['b-admin4', 'rd-path', 'rd-minor-c', 'building'].find(id => ids.includes(id));
       for (const l of L) { if (map.getLayer(l.id)) map.removeLayer(l.id); map.addLayer(Object.assign({ source: 'omt' }, l), before); }
