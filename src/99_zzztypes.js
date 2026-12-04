@@ -55,7 +55,7 @@ renderVoyage = (orig => function (box) {
     const R = tyReq(plan.dest); if (!R) return;
     const ok = tyOk(S.sel, R), who = fdxAll ? fdxAll().filter(k => tyOk(k, R)) : [];
     const names = who.slice(0, 4).map(k => esc(CHARS[k].name)).join(', ');
-    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${ok ? '✓' : '🔒'}</span><div><b>${tyReqTxt(R)}</b><small>Il faut un familier ${TY[R.t].ico} ${TY[R.t].nm}${R.n > 1 ? ` de niveau ${TY_LV[R.n - 1]}+` : ''} ${R.why}.</small><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} peut y aller.` : who.length ? `Peuvent y aller : ${names}. Choisissez-le dans « Qui part ? ».` : 'Aucun de vos familiers ne peut y aller pour l’instant.'}</small></div></div>`;
+    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${ok ? '✓' : '🔒'}</span><div><b>${ok ? 'Vous pouvez y aller' : `Il faut un ${TY[R.t].ico} ${TY[R.t].nm}${R.n > 1 ? ` niveau ${TY_LV[R.n - 1]}+` : ''}`}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${TY[R.t].ico} ${TY[R.t].nm}.` : who.length ? `Envoyez ${names}.` : 'Aucun de vos familiers pour l’instant.'}</small></div></div>`;
     box.insertAdjacentHTML('afterbegin', h);
     if (!ok) box.querySelectorAll('[data-go], .go, #goBtn, [data-start]').forEach(b => b.classList.add('ty-off'));
   });
@@ -100,19 +100,19 @@ window.__ty = { of: k => tyOf(k), sp: tySp, req: d => tyReq(d) };
 
 // v239 : les types expliqués au joueur : une fiche « Les types » (Familidex), montrée d'elle-même UNE fois,
 // la première fois qu'on touche un endroit fermé.
+// v240 : version courte (le joueur : « beaucoup trop long, il faut dire de manière simple »)
+const TY_SHORT = { ville: 'les lieux secrets des villes', nature: 'le cœur des forêts', eau: 'les lacs et les rivières', montagne: 'les sommets', glace: 'les glaciers', chaud: 'les déserts et volcans' };
 function tyGuideHTML() {
-  const mine = {}; ty$(() => fdxAll().forEach(k => { const t = tyOf(k); mine[t] = (mine[t] || 0) + 1; }));
-  let h = `<div class="ty-g"><span class="eco-kick">Comment ça marche</span><h2>Les types de familiers</h2>
-  <p class="ty-rule">Le <b>type</b> d'un familier dit <b>où il peut aller</b>.<br>L'<b>endroit</b> dit <b>ce qu'on y trouve</b>.</p>
-  <ol class="ty-loop"><li><span>🔒</span>Un endroit est fermé</li><li><span>🐾</span>Trouvez un familier du bon type</li><li><span>⭐</span>Faites-le monter de niveau</li><li><span>🗺️</span>Il y va, et découvre de nouveaux familiers</li></ol>`;
-  h += `<div class="ty-rows">${Object.entries(TY).map(([id, t]) => `<div class="ty-row"><span class="ty-i">${t.ico}</span><div><b>${t.nm} · ${t.cap}</b><small>${TY_DESC[id].map((d, i) => `<em>${i + 1}</em> ${d}`).join('<br>')}</small></div><i class="ty-n">${mine[id] ? `×${mine[id]}` : ''}</i></div>`).join('')}</div>`;
-  h += `<p class="small ty-foot">Palier 1 dès le niveau 1, palier 2 au niveau 15, palier 3 au niveau 30. Chaque pays a ses types : il faut voyager pour trouver les autres.</p>`;
-  return h + `<div class="cp-acts"><button class="btn green" data-closemodal="1">J’ai compris</button></div></div>`;
+  const mine = {}; ty$(() => fdxAll().forEach(k => { const t = tyOf(k); mine[t] = 1; }));
+  return `<div class="ty-g"><h2>Les types</h2><p class="ty-rule">Chaque familier peut aller <b>là où les autres ne vont pas</b>.</p>
+  <div class="ty-rows">${Object.entries(TY).map(([id, t]) => `<div class="ty-row${mine[id] ? ' mine' : ''}"><span class="ty-i">${t.ico}</span><b>${t.nm}</b><small>${TY_SHORT[id]}</small></div>`).join('')}</div>
+  <p class="ty-foot">⭐ Plus il monte de niveau, plus il va loin.</p>
+  <div class="cp-acts"><button class="btn green" data-closemodal="1">Compris</button></div></div>`;
 }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-tyguide]'); if (!b) return; ev.stopPropagation(); showModal(tyGuideHTML()); }, true);
 if (typeof fdxHTML === 'function') fdxHTML = (orig => function () {
   const h = orig.apply(this, arguments);
-  return h.replace('<h3 class="fdx-h">Équipe', `<button class="ty-gbtn" data-tyguide="1"><span>🏷️</span><span><b>Les types</b><small>${Object.values(TY).map(t => t.ico).join(' ')} · ce qu’ils ouvrent</small></span><i>›</i></button><h3 class="fdx-h">Équipe`);
+  return h.replace('<h3 class="fdx-h">Équipe', `<button class="ty-gbtn" data-tyguide="1"><span>🏷️</span><span><b>Les types</b><small>${Object.values(TY).map(t => t.ico).join(' ')}</small></span><i>›</i></button><h3 class="fdx-h">Équipe`);
 })(fdxHTML);
 renderVoyage = (orig => function (box) {
   const r = orig.apply(this, arguments);
@@ -139,3 +139,4 @@ renderVoyage = (orig => function (box) {
 .ty-gbtn>span:first-child{font-size:24px}.ty-gbtn span{display:flex;flex-direction:column}.ty-gbtn b{font:800 15px var(--display)}.ty-gbtn small{font-size:11.5px;color:var(--ink2)}.ty-gbtn i{margin-left:auto;font-style:normal;font-size:22px}
 .ty-lock{position:relative}.ty-q{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 13px var(--display);cursor:pointer}
 `; document.head.appendChild(st); })();
+(() => { const st = document.createElement('style'); st.textContent = `.ty-g{gap:10px}.ty-rows{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ty-row{flex-direction:column;align-items:center!important;text-align:center;padding:8px 6px;gap:1px}.ty-row.mine{background:#e9f7ee;box-shadow:inset 0 0 0 2px #7fcf9f}.ty-row b{font:800 15px var(--display)}.ty-row small{font-size:12px}.ty-foot{font-size:14px;font-weight:700;color:var(--ink)}`; document.head.appendChild(st); })();
