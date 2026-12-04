@@ -170,10 +170,10 @@ setTimeout(tyStarterCheck, 4000); setInterval(tyStarterCheck, 15000);
 // Le joueur : « ajouter un voile ou filtre montrant le type de zone, pour mieux comprendre ».
 // Un bouton 🏷️ (colonne de droite) colore la carte par type : rose = Ville, vert = Nature, bleu = Eau, brun = Montagne,
 // blanc-bleu = Glace, avec une petite légende. Désactivé par défaut ; le choix est retenu (S.tyv).
-const TYV_COL = { ville: '#f06a92', nature: '#3fb44a', eau: '#1f7fe0', montagne: '#a8663a', glace: '#e8f6ff' };
+const TYV_COL = { ville: '#f5a524', nature: '#3fb44a', eau: '#1f7fe0', montagne: '#a8663a', glace: '#e8f6ff' };
 function tyvLayers() {
   return [
-    { id: 'tyv-ville', type: 'fill', 'source-layer': 'landuse', filter: ['match', ['get', 'class'], ['residential', 'commercial', 'retail', 'industrial', 'suburb', 'neighbourhood', 'quarter'], true, false], paint: { 'fill-color': TYV_COL.ville, 'fill-opacity': 0.32 } },
+    { id: 'tyv-ville', type: 'fill', 'source-layer': 'landuse', filter: ['match', ['get', 'class'], ['residential', 'commercial', 'retail', 'industrial', 'suburb', 'neighbourhood', 'quarter'], true, false], paint: { 'fill-color': TYV_COL.ville, 'fill-opacity': 0.3 } },
     { id: 'tyv-nature', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass', 'farmland', 'scrub', 'wetland'], true, false], paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': 0.34 } },
     { id: 'tyv-parc', type: 'fill', 'source-layer': 'park', paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': 0.26 } },
     { id: 'tyv-mont', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['rock'], true, false], paint: { 'fill-color': TYV_COL.montagne, 'fill-opacity': 0.5 } },
@@ -183,7 +183,7 @@ function tyvLayers() {
   ];
 }
 function tyvApply() {
-  const on = !!S.tyv;
+  const on = true; // v243 : toujours affiché (le joueur : « il faudrait que ce filtre soit permanent »)
   ty$(() => {
     if (typeof map === 'undefined' || !map || !map.getSource || !map.getSource('omt')) return;
     const L = tyvLayers();
@@ -194,22 +194,23 @@ function tyvApply() {
   });
   ty$(() => {
     let lg = document.getElementById('tyvLeg');
-    if (on && !lg) { lg = document.createElement('div'); lg.id = 'tyvLeg'; lg.innerHTML = ['ville', 'nature', 'eau', 'montagne', 'glace'].map(t => `<span><i style="background:${TYV_COL[t]}"></i>${TY[t].ico} ${TY[t].nm}</span>`).join('') + `<button data-tyguide="1">?</button>`; document.body.appendChild(lg); }
+    if (on && !lg) { lg = document.createElement('div'); lg.id = 'tyvLeg'; lg.innerHTML = ['ville', 'nature', 'eau', 'montagne', 'glace'].map(t => `<span title="${TY[t].nm}"><i style="background:${TYV_COL[t]}"></i>${TY[t].ico}</span>`).join('') + `<button data-tyguide="1" aria-label="Les types">?</button>`; document.body.appendChild(lg); }
     if (!on && lg) lg.remove();
     const b = document.getElementById('tyvBtn'); if (b) b.classList.toggle('on', on);
   });
 }
 function tyvBtn() {
+  return; // v243 : plus de bouton, le filtre est permanent
   const host = document.querySelector('.zoom'); if (!host || document.getElementById('tyvBtn')) return;
   const b = document.createElement('button'); b.id = 'tyvBtn'; b.className = 'icon-btn tyv-b'; b.setAttribute('aria-label', 'Montrer les types sur la carte'); b.textContent = '🏷️';
   b.addEventListener('click', ev => { ev.stopPropagation(); S.tyv = !S.tyv; save(); tyvApply(); });
   host.insertBefore(b, host.children[1] || null);
 }
-setInterval(() => { tyvBtn(); if (S.tyv && typeof map !== 'undefined' && map && map.getSource && map.getSource('omt') && !map.getLayer('tyv-eau')) tyvApply(); }, 1500);
+setInterval(() => { if (typeof map !== 'undefined' && map && map.getSource && map.getSource('omt') && !map.getLayer('tyv-eau')) tyvApply(); }, 1500);
 setTimeout(() => { tyvBtn(); tyvApply(); }, 2500);
 (() => { const st = document.createElement('style'); st.textContent = `
 .tyv-b{font-size:18px}.tyv-b.on{background:#fff1c2;box-shadow:0 0 0 3px #e9c46a}
-#tyvLeg{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 104px);transform:translateX(-50%);z-index:30;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94%;background:rgba(255,250,240,.95);border:2px solid var(--ink);border-radius:14px;padding:5px 8px;box-shadow:0 3px 0 rgba(0,0,0,.15);font:700 11.5px var(--display)}
+#tyvLeg{position:fixed;left:12px;bottom:calc(var(--nav-h,78px) + 96px);transform:none;padding:4px 6px!important;gap:4px!important;z-index:30;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94%;background:rgba(255,250,240,.95);border:2px solid var(--ink);border-radius:14px;padding:5px 8px;box-shadow:0 3px 0 rgba(0,0,0,.15);font:700 11.5px var(--display)}
 #tyvLeg span{display:flex;align-items:center;gap:3px;white-space:nowrap}#tyvLeg i{width:12px;height:12px;border-radius:4px;border:1.5px solid rgba(0,0,0,.25)}
 #tyvLeg button{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 11px var(--display);cursor:pointer}
 `; document.head.appendChild(st); })();
