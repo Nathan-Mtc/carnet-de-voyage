@@ -237,4 +237,4 @@ setTimeout(() => { tyvBtn(); tyvApply(); }, 2500);
 // v247 : la légende passait encore par-dessus les fenêtres sur iPhone. On la cache en JS dès qu'une fenêtre est ouverte.
 setInterval(() => { const lg = document.getElementById('tyvLeg'), m = document.getElementById('modal'); if (!lg) return;
   const open = (m && !m.hidden) || [...document.querySelectorAll('.pt-fx,.ptfx,.overlay,.sheet.open,.fullmodal')].some(e => e.offsetParent !== null);
-  lg.style.display = open ? 'none' : ''; }, 200);
+  lg.style.display = open || (typeof tab !== 'undefined' && tab !== 'carte') ? 'none' : ''; }, 200);
