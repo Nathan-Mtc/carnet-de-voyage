@@ -47321,12 +47321,15 @@ window.__ty = { of: k => tyOf(k), sp: tySp, req: d => tyReq(d) };
 // v239 : les types expliqués au joueur : une fiche « Les types » (Familidex), montrée d'elle-même UNE fois,
 // la première fois qu'on touche un endroit fermé.
 // v240 : version courte (le joueur : « beaucoup trop long, il faut dire de manière simple »)
-const TY_SHORT = { ville: 'les boutiques et la ville', nature: 'forêts, champs, vignes', eau: 'lacs, rivières, plages', montagne: 'rochers et sommets', glace: 'neige et glaciers', chaud: 'déserts et volcans (à l’étranger)' };
+const TY_SHORT = { ville: 'rues, boutiques, maisons (la carte beige)', nature: 'forêts, champs, vignes', eau: 'lacs, rivières, plages', montagne: 'rochers et sommets', glace: 'neige et glaciers', chaud: 'déserts et volcans (à l’étranger)' };
 function tyGuideHTML() {
-  const mine = {}; ty$(() => fdxAll().forEach(k => { const t = tyOf(k); mine[t] = 1; }));
-  return `<div class="ty-g"><h2>Les types</h2><p class="ty-rule">Chaque lieu a un type.<br><b>Seuls les familiers de ce type peuvent y aller.</b></p>
-  <div class="ty-rows">${Object.entries(TY).map(([id, t]) => `<div class="ty-row${mine[id] ? ' mine' : ''}"><span class="ty-i">${t.ico}</span><b>${t.nm}</b><small>${TY_SHORT[id]}</small></div>`).join('')}</div>
-  <p class="ty-foot">⭐ Plus il monte de niveau, plus il va loin (grands fleuves, hauts sommets…).</p>
+  // v246 : « mal expliqué ». Une ligne par type : la couleur vue sur la carte, l'icône, des exemples, et « ✓ j'en ai ».
+  const mine = {}; ty$(() => fdxAll().forEach(k => { mine[tyOf(k)] = 1; }));
+  const col = t => t === 'chaud' ? '#e8553a' : TYV_COL[t];
+  return `<div class="tg"><h2>Les types</h2>
+  <p class="tg-rule">Sur la carte, <b>la couleur</b> montre le type du lieu.<br>Seul un familier <b>du même type</b> peut y aller.</p>
+  <div class="tg-list">${Object.entries(TY).map(([id, t]) => `<div class="tg-row"><i class="tg-sw" style="background:${col(id)}"></i><span class="tg-ic">${t.ico}</span><span class="tg-tx"><b>${t.nm}</b><small>${TY_SHORT[id]}</small></span>${mine[id] ? '<em class="tg-ok">✓ j’en ai</em>' : '<em class="tg-no">pas encore</em>'}</div>`).join('')}</div>
+  <p class="tg-foot">⭐ En montant de niveau, un familier va plus loin : grands fleuves, hauts sommets…</p>
   <div class="cp-acts"><button class="btn green" data-closemodal="1">Compris</button></div></div>`;
 }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-tyguide]'); if (!b) return; ev.stopPropagation(); showModal(tyGuideHTML()); }, true);
@@ -47424,6 +47427,20 @@ setTimeout(() => { tyvBtn(); tyvApply(); }, 2500);
 #tyvLeg{position:fixed;left:12px;bottom:calc(var(--nav-h,78px) + 96px);transform:none;padding:4px 6px!important;gap:4px!important;z-index:30;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94%;background:rgba(255,250,240,.95);border:2px solid var(--ink);border-radius:14px;padding:5px 8px;box-shadow:0 3px 0 rgba(0,0,0,.15);font:700 11.5px var(--display)}
 #tyvLeg span{display:flex;align-items:center;gap:3px;white-space:nowrap}#tyvLeg i{width:12px;height:12px;border-radius:4px;border:1.5px solid rgba(0,0,0,.25)}
 #tyvLeg button{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 11px var(--display);cursor:pointer}
+`; document.head.appendChild(st); })();
+
+(() => { const st = document.createElement('style'); st.textContent = `
+.tg{display:flex;flex-direction:column;gap:10px;max-height:80vh;overflow:auto}.tg h2{margin:0;text-align:center}
+.tg-rule{margin:0;text-align:center;font-size:14.5px;line-height:1.45;background:#fff6dc;border-radius:12px;padding:8px}
+.tg-list{display:flex;flex-direction:column;gap:5px}
+.tg-row{display:flex;align-items:center;gap:8px;background:#faf6ee;border-radius:12px;padding:6px 8px}
+.tg-sw{width:16px;height:30px;border-radius:6px;border:1.5px solid rgba(0,0,0,.25);flex:none}
+.tg-ic{font-size:22px;flex:none}.tg-tx{flex:1;display:flex;flex-direction:column;text-align:left;line-height:1.25}
+.tg-tx b{font:800 14px var(--display)}.tg-tx small{font-size:11.5px;color:var(--ink2)}
+.tg-row em{font-style:normal;font:800 10.5px var(--display);border-radius:10px;padding:3px 7px;white-space:nowrap}
+.tg-ok{background:#dff3e4;color:#2b7a44}.tg-no{background:#eee8dc;color:#9a8f7c}
+.tg-foot{margin:0;text-align:center;font-size:13px;color:var(--ink2)}
+#modal:not([hidden]) ~ #tyvLeg, body:has(#modal:not([hidden])) #tyvLeg{display:none}
 `; document.head.appendChild(st); })();
 
 // ================= v227 · LE GRAND VOYAGE : LE BUT DU JEU EN UNE IMAGE =================
