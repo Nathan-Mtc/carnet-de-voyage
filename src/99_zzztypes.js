@@ -234,3 +234,7 @@ setTimeout(() => { tyvBtn(); tyvApply(); }, 2500);
 .tg-foot{margin:0;text-align:center;font-size:13px;color:var(--ink2)}
 #modal:not([hidden]) ~ #tyvLeg, body:has(#modal:not([hidden])) #tyvLeg{display:none}
 `; document.head.appendChild(st); })();
+// v247 : la légende passait encore par-dessus les fenêtres sur iPhone. On la cache en JS dès qu'une fenêtre est ouverte.
+setInterval(() => { const lg = document.getElementById('tyvLeg'), m = document.getElementById('modal'); if (!lg) return;
+  const open = (m && !m.hidden) || [...document.querySelectorAll('.pt-fx,.ptfx,.overlay,.sheet.open,.fullmodal')].some(e => e.offsetParent !== null);
+  lg.style.display = open ? 'none' : ''; }, 200);
