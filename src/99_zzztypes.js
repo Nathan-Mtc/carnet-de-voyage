@@ -97,3 +97,45 @@ if (typeof habFamHTML === 'function') habFamHTML = (orig => function (rid) {
   document.head.appendChild(st);
 })();
 window.__ty = { of: k => tyOf(k), sp: tySp, req: d => tyReq(d) };
+
+// v239 : les types expliqués au joueur : une fiche « Les types » (Familidex), montrée d'elle-même UNE fois,
+// la première fois qu'on touche un endroit fermé.
+function tyGuideHTML() {
+  const mine = {}; ty$(() => fdxAll().forEach(k => { const t = tyOf(k); mine[t] = (mine[t] || 0) + 1; }));
+  let h = `<div class="ty-g"><span class="eco-kick">Comment ça marche</span><h2>Les types de familiers</h2>
+  <p class="ty-rule">Le <b>type</b> d'un familier dit <b>où il peut aller</b>.<br>L'<b>endroit</b> dit <b>ce qu'on y trouve</b>.</p>
+  <ol class="ty-loop"><li><span>🔒</span>Un endroit est fermé</li><li><span>🐾</span>Trouvez un familier du bon type</li><li><span>⭐</span>Faites-le monter de niveau</li><li><span>🗺️</span>Il y va, et découvre de nouveaux familiers</li></ol>`;
+  h += `<div class="ty-rows">${Object.entries(TY).map(([id, t]) => `<div class="ty-row"><span class="ty-i">${t.ico}</span><div><b>${t.nm} · ${t.cap}</b><small>${TY_DESC[id].map((d, i) => `<em>${i + 1}</em> ${d}`).join('<br>')}</small></div><i class="ty-n">${mine[id] ? `×${mine[id]}` : ''}</i></div>`).join('')}</div>`;
+  h += `<p class="small ty-foot">Palier 1 dès le niveau 1, palier 2 au niveau 15, palier 3 au niveau 30. Chaque pays a ses types : il faut voyager pour trouver les autres.</p>`;
+  return h + `<div class="cp-acts"><button class="btn green" data-closemodal="1">J’ai compris</button></div></div>`;
+}
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-tyguide]'); if (!b) return; ev.stopPropagation(); showModal(tyGuideHTML()); }, true);
+if (typeof fdxHTML === 'function') fdxHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return h.replace('<h3 class="fdx-h">Équipe', `<button class="ty-gbtn" data-tyguide="1"><span>🏷️</span><span><b>Les types</b><small>${Object.values(TY).map(t => t.ico).join(' ')} · ce qu’ils ouvrent</small></span><i>›</i></button><h3 class="fdx-h">Équipe`);
+})(fdxHTML);
+renderVoyage = (orig => function (box) {
+  const r = orig.apply(this, arguments);
+  ty$(() => {
+    if (!box.querySelector('.ty-lock')) return;
+    box.querySelector('.ty-lock').insertAdjacentHTML('beforeend', `<button class="ty-q" data-tyguide="1" aria-label="Les types">?</button>`);
+    if (!S.tyGuide) { S.tyGuide = 1; save(); setTimeout(() => showModal(tyGuideHTML()), 400); }
+  });
+  return r;
+})(renderVoyage);
+(() => { const st = document.createElement('style'); st.textContent = `
+.ty-g{display:flex;flex-direction:column;gap:8px;max-height:80vh;overflow:auto}.ty-g h2{margin:0;text-align:center}
+.ty-rule{margin:0;text-align:center;font-size:15px;background:#fff6dc;border-radius:12px;padding:8px}
+.ty-loop{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.ty-loop li{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:11px;line-height:1.2;background:#f3efff;border-radius:12px;padding:6px 3px;position:relative}
+.ty-loop li span{font-size:22px}.ty-loop li:not(:last-child)::after{content:"›";position:absolute;right:-6px;top:40%;font-weight:800;color:#6f5fc9}
+.ty-rows{display:flex;flex-direction:column;gap:5px}
+.ty-row{display:flex;gap:10px;align-items:flex-start;background:#faf6ee;border-radius:12px;padding:6px 10px}
+.ty-i{font-size:26px}.ty-row div{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left}.ty-row b{font:800 14px var(--display)}.ty-row small{font-size:11.5px;color:var(--ink2);line-height:1.4}
+.ty-row em{font-style:normal;font-weight:800;display:inline-block;width:14px;height:14px;border-radius:50%;background:#e8dfcc;text-align:center;font-size:10px;line-height:14px;color:var(--ink)}
+.ty-n{font-style:normal;font:800 13px var(--display);color:#6f5fc9}
+.ty-foot{margin:0;color:var(--ink2);text-align:center}
+.ty-gbtn{width:100%;display:flex;align-items:center;gap:10px;margin:4px 0;padding:9px 12px;border-radius:16px;border:2.5px solid var(--ink);background:#fff;cursor:pointer;font:inherit;color:var(--ink);text-align:left;box-shadow:0 3px 0 var(--ink)}
+.ty-gbtn>span:first-child{font-size:24px}.ty-gbtn span{display:flex;flex-direction:column}.ty-gbtn b{font:800 15px var(--display)}.ty-gbtn small{font-size:11.5px;color:var(--ink2)}.ty-gbtn i{margin-left:auto;font-style:normal;font-size:22px}
+.ty-lock{position:relative}.ty-q{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 13px var(--display);cursor:pointer}
+`; document.head.appendChild(st); })();
