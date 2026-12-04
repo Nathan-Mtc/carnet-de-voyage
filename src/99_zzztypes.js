@@ -25,37 +25,49 @@ function tySp(sp) {
 const tyOf = k => tySp(ty$(() => (S.comps[k] && S.comps[k].sp) || (CHARS[k] && CHARS[k].sp), null));
 const tyTier = k => { const l = ty$(() => S.prog[k].lvl || 1, 1); return l >= TY_LV[2] ? 3 : l >= TY_LV[1] ? 2 : 1; };
 const tyCapTxt = k => { const t = TY[tyOf(k)]; return `${t.cap} ${tyTier(k)}`; };
-// ---------- ce qu'il faut pour aller quelque part ----------
+// ---------- v241 : chaque lieu a un type ; seuls les familiers de ce type peuvent y aller ----------
+// Décidé le 04/12 : toutes les boutiques et la ville = 🏘️ ; forêts, champs, vignes = 🌿 ; lacs, rivières, plages = 💧 ;
+// sommets et rochers = ⛰️ ; glaciers = ❄️. Le niveau dit jusqu'où (paliers 1 / 15 / 30).
 const TY_FLEUVES = /rh[ôo]ne|loire|sa[ôo]ne|is[èe]re|garonne|seine|rhin|dordogne|durance|doubs|allier/i;
+const TY_CAT = { foret: 'nature', campagne: 'nature', vigne: 'nature', verger: 'nature', sentier: 'nature', ferme: 'nature', camping: 'nature', belvedere: 'nature',
+  etang: 'eau', riviere: 'eau', plage: 'eau', lac: 'eau', glacier: 'glace' };
 function tyReq(d) {
-  if (!d || !d.nat) return null;
-  switch (d.nat) {
-    case 'lac': case 'etang': return { t: 'eau', n: 1, why: 'pour aller sur l’eau' };
-    case 'riviere': return TY_FLEUVES.test(d.wname || d.name || '') ? { t: 'eau', n: 2, why: 'pour traverser un grand fleuve' } : { t: 'eau', n: 1, why: 'pour aller sur la rivière' };
-    case 'montagne': { const e = d.ele || 0; return e >= 3000 ? { t: 'montagne', n: 3, why: 'pour un très haut sommet' } : e >= 1500 ? { t: 'montagne', n: 2, why: 'pour un sommet de montagne' } : { t: 'montagne', n: 1, why: 'pour grimper là-haut' }; }
-    case 'rocher': return { t: 'montagne', n: 1, why: 'pour passer les rochers' };
-    case 'neige': return { t: 'glace', n: 2, why: 'pour marcher sur un glacier' };
-    case 'foret': return d.res ? { t: 'nature', n: 2, why: 'pour entrer au cœur de la réserve naturelle' } : null;
-    default: return null;
+  if (!d) return null;
+  if (d.nat) switch (d.nat) {
+    case 'lac': case 'etang': case 'plage': return { t: 'eau', n: 1 };
+    case 'riviere': return { t: 'eau', n: TY_FLEUVES.test(d.wname || d.name || '') ? 2 : 1 };
+    case 'montagne': { const e = d.ele || 0; return { t: 'montagne', n: e >= 3000 ? 3 : e >= 1500 ? 2 : 1 }; }
+    case 'rocher': return { t: 'montagne', n: 1 };
+    case 'neige': return { t: 'glace', n: 1 };
+    case 'foret': return { t: 'nature', n: d.res ? 2 : 1 };
+    default: return { t: 'nature', n: 1 };
   }
+  return { t: TY_CAT[d.cat] || 'ville', n: 1 };
 }
 const tyOk = (k, R) => !R || (tyOf(k) === R.t && tyTier(k) >= R.n);
 const tyReqTxt = R => `${TY[R.t].ico} ${TY[R.t].cap} ${R.n}`;
 // ---------- on ne part pas sans la bonne capacité ----------
 startTrip = (orig => function () {
-  const R = ty$(() => tyReq(plan.dest), null);
-  if (R && !tyOk(S.sel, R)) { toast(`🔒 Il faut ${tyReqTxt(R)} : un familier ${TY[R.t].ico} ${TY[R.t].nm} de niveau ${TY_LV[R.n - 1]} ou plus ${R.why}.`); return; }
+  const R = ty$(() => (typeof tuOn === 'function' && tuOn()) ? null : tyReq(plan.dest), null);
+  if (R && !tyOk(S.sel, R)) { toast(`Ici, uniquement les familiers ${TY[R.t].ico} ${TY[R.t].nm}${R.n > 1 ? ` de niveau ${TY_LV[R.n - 1]} ou plus` : ''}.`); return; }
   return orig.apply(this, arguments);
 })(startTrip);
 // ---------- la fiche de voyage le dit clairement ----------
+let tyAuto = 0;
 renderVoyage = (orig => function (box) {
+  // le familier choisi ne peut pas y aller ? on prend tout seul un familier libre du bon type
+  ty$(() => {
+    if (S.trips[S.sel] || !plan.dest || (typeof tuOn === 'function' && tuOn())) return;
+    const R = tyReq(plan.dest); if (!R || tyOk(S.sel, R) || Date.now() - tyAuto < 400) return;
+    const alt = teamIds().find(k => !S.trips[k] && tyOk(k, R)); if (alt) { tyAuto = Date.now(); S.sel = alt; }
+  });
   const r = orig.apply(this, arguments);
   ty$(() => {
-    if (S.trips[S.sel] || !plan.dest) return;
+    if (S.trips[S.sel] || !plan.dest || (typeof tuOn === 'function' && tuOn())) return;
     const R = tyReq(plan.dest); if (!R) return;
-    const ok = tyOk(S.sel, R), who = fdxAll ? fdxAll().filter(k => tyOk(k, R)) : [];
-    const names = who.slice(0, 4).map(k => esc(CHARS[k].name)).join(', ');
-    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${ok ? '✓' : '🔒'}</span><div><b>${ok ? 'Vous pouvez y aller' : `Il faut un ${TY[R.t].ico} ${TY[R.t].nm}${R.n > 1 ? ` niveau ${TY_LV[R.n - 1]}+` : ''}`}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${TY[R.t].ico} ${TY[R.t].nm}.` : who.length ? `Envoyez ${names}.` : 'Aucun de vos familiers pour l’instant.'}</small></div></div>`;
+    const ok = tyOk(S.sel, R), who = fdxAll().filter(k => tyOk(k, R)), T = TY[R.t];
+    const names = who.slice(0, 3).map(k => esc(CHARS[k].name)).join(', ');
+    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${T.ico}</span><div><b>Ici : familiers ${T.nm} uniquement${R.n > 1 ? ` (niv. ${TY_LV[R.n - 1]}+)` : ''}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${T.ico} ${T.nm} : c’est parti !` : who.length ? `Prenez ${names} (dans le Familidex si besoin).` : `Aucun de vos familiers n’est ${T.nm}${R.n > 1 ? ' à ce niveau' : ''} pour l’instant.`}</small></div></div>`;
     box.insertAdjacentHTML('afterbegin', h);
     if (!ok) box.querySelectorAll('[data-go], .go, #goBtn, [data-start]').forEach(b => b.classList.add('ty-off'));
   });
@@ -71,12 +83,12 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
   return h.replace('<div class="fdi-rows">', `<div class="ty-fiche"><span>${t.ico}</span><div><b>${t.nm} · ${t.cap} ${n}</b><small>${ty$(() => TY_DESC[tyOf(k)][n - 1], '')}${nx ? ` · palier ${n + 1} au niveau ${nx}` : ' · palier maximum'}</small></div></div><div class="fdi-rows">`);
 })(fdxInfoHTML);
 const TY_DESC = {
-  eau: ['va sur les lacs, étangs et rivières', 'traverse les grands fleuves', 'traverse la mer'],
-  montagne: ['grimpe les collines et rochers', 'monte aux sommets (1 500 m et plus)', 'atteint les très hauts sommets (3 000 m et plus)'],
-  glace: ['marche dans la neige', 'marche sur les glaciers', 'va dans le Grand Nord et aux Pôles'],
+  eau: ['va sur les lacs, étangs, rivières et plages', 'va sur les grands fleuves', 'traverse la mer'],
+  montagne: ['va sur les rochers et sommets (moins de 1 500 m)', 'monte aux sommets de 1 500 m et plus', 'atteint les sommets de 3 000 m et plus'],
+  glace: ['va dans la neige et sur les glaciers', 'va sur les grands glaciers', 'va dans le Grand Nord et aux Pôles'],
   chaud: ['supporte la garrigue et les plages brûlantes', 'approche les volcans', 'traverse les grands déserts'],
-  nature: ['suit les sentiers en forêt', 'entre au cœur des réserves naturelles', 'explore jungles et forêts profondes'],
-  ville: ['entre dans les arrière-boutiques', 'trouve les lieux secrets des villes', 'découvre les grandes capitales'],
+  nature: ['va en forêt, dans les champs et les vignes', 'entre au cœur des réserves naturelles', 'explore jungles et forêts profondes'],
+  ville: ['va dans toutes les boutiques et en ville', 'va dans toutes les boutiques et en ville', 'découvre les grandes capitales du monde'],
 };
 // sur la page des familiers de la région : le type de chacun
 if (typeof habFamHTML === 'function') habFamHTML = (orig => function (rid) {
@@ -101,12 +113,12 @@ window.__ty = { of: k => tyOf(k), sp: tySp, req: d => tyReq(d) };
 // v239 : les types expliqués au joueur : une fiche « Les types » (Familidex), montrée d'elle-même UNE fois,
 // la première fois qu'on touche un endroit fermé.
 // v240 : version courte (le joueur : « beaucoup trop long, il faut dire de manière simple »)
-const TY_SHORT = { ville: 'les lieux secrets des villes', nature: 'le cœur des forêts', eau: 'les lacs et les rivières', montagne: 'les sommets', glace: 'les glaciers', chaud: 'les déserts et volcans' };
+const TY_SHORT = { ville: 'les boutiques et la ville', nature: 'forêts, champs, vignes', eau: 'lacs, rivières, plages', montagne: 'rochers et sommets', glace: 'neige et glaciers', chaud: 'déserts et volcans (à l’étranger)' };
 function tyGuideHTML() {
   const mine = {}; ty$(() => fdxAll().forEach(k => { const t = tyOf(k); mine[t] = 1; }));
-  return `<div class="ty-g"><h2>Les types</h2><p class="ty-rule">Chaque familier peut aller <b>là où les autres ne vont pas</b>.</p>
+  return `<div class="ty-g"><h2>Les types</h2><p class="ty-rule">Chaque lieu a un type.<br><b>Seuls les familiers de ce type peuvent y aller.</b></p>
   <div class="ty-rows">${Object.entries(TY).map(([id, t]) => `<div class="ty-row${mine[id] ? ' mine' : ''}"><span class="ty-i">${t.ico}</span><b>${t.nm}</b><small>${TY_SHORT[id]}</small></div>`).join('')}</div>
-  <p class="ty-foot">⭐ Plus il monte de niveau, plus il va loin.</p>
+  <p class="ty-foot">⭐ Plus il monte de niveau, plus il va loin (grands fleuves, hauts sommets…).</p>
   <div class="cp-acts"><button class="btn green" data-closemodal="1">Compris</button></div></div>`;
 }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-tyguide]'); if (!b) return; ev.stopPropagation(); showModal(tyGuideHTML()); }, true);
@@ -140,3 +152,16 @@ renderVoyage = (orig => function (box) {
 .ty-lock{position:relative}.ty-q{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 13px var(--display);cursor:pointer}
 `; document.head.appendChild(st); })();
 (() => { const st = document.createElement('style'); st.textContent = `.ty-g{gap:10px}.ty-rows{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ty-row{flex-direction:column;align-items:center!important;text-align:center;padding:8px 6px;gap:1px}.ty-row.mine{background:#e9f7ee;box-shadow:inset 0 0 0 2px #7fcf9f}.ty-row b{font:800 15px var(--display)}.ty-row small{font-size:12px}.ty-foot{font-size:14px;font-weight:700;color:var(--ink)}`; document.head.appendChild(st); })();
+
+// v241 : départ = 🏘️ Ville + 🌿 Nature + 💧 Eau. Si la partie n'a aucun familier Ville, Augustine confie Miette (une fois).
+function tyStarterCheck() {
+  ty$(() => {
+    if (S.tyStarter || (typeof tuOn === 'function' && tuOn()) || !Object.keys(S.comps || {}).length || !$('modal').hidden) return;
+    S.tyStarter = 1;
+    if (fdxAll().some(k => tyOf(k) === 'ville')) { save(); return; }
+    const before = new Set(Object.keys(S.comps)); addComp({ sp: 'miette', from: { how: 'cadeau', place: 'Augustine' } });
+    const id = Object.keys(S.comps).find(x => !before.has(x)); save();
+    showModal(`<div class="hab-m win"><span class="eco-kick">Un cadeau d’Augustine</span><div class="hab-sc"><span class="hab-rays"></span><span class="hab-pet hab-pop">${ty$(() => drawChar(id, null, 'rire', 'tys' + uidGen()), '')}</span></div><h2>Miette vous rejoint !</h2><p class="hab-tx">🏘️ Une familière <b>Ville</b> : elle peut aller dans toutes les boutiques. Vos 🌿 Nature vont en forêt, vos 💧 Eau sur les lacs.</p><div class="cp-acts"><button class="btn green" data-closemodal="1">Merci Augustine !</button></div></div>`);
+  });
+}
+setTimeout(tyStarterCheck, 4000); setInterval(tyStarterCheck, 15000);

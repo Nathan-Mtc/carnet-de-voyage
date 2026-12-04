@@ -7,7 +7,8 @@ const hab$ = (f, d) => { try { const v = f(); return v === undefined ? d : v; } 
 function habSt() { if (!S.hab || typeof S.hab !== 'object') S.hab = {}; const s = S.hab; s.got = s.got || {}; s.meet = s.meet || {}; return s; }
 const habById = id => HAB_SP.find(h => h.id === id);
 // v231 : quels familiers vivent là ? (région, coin, type de lieu ; les rares autour d'un endroit précis)
-const HAB_ALT = { lac: ['plage', 'etang'], montagne: ['belvedere', 'sentier', 'glacier'], neige: ['glacier'], rocher: ['belvedere', 'sentier'], campagne: ['campagne', 'ferme', 'sentier'], foret: ['foret', 'sentier', 'parc'] };
+// passerelles : parcs et jardins (ville → nature), quais et ports (ville → eau), belvédères (nature → montagne)
+const HAB_ALT = { lac: ['plage', 'etang', 'port'], riviere: ['port'], montagne: ['belvedere', 'sentier', 'glacier'], neige: ['glacier'], rocher: ['belvedere', 'sentier'], campagne: ['campagne', 'ferme', 'sentier'], foret: ['foret', 'sentier', 'parc', 'jardin'] };
 function habCands(place) {
   if (!place || place.lon == null) return [];
   const c = place.cat || (place.osm && place.osm.subclass === 'bakery' ? 'boulangerie' : '');
