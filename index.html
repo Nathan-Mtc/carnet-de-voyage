@@ -47374,6 +47374,54 @@ function tyStarterCheck() {
 }
 setTimeout(tyStarterCheck, 4000); setInterval(tyStarterCheck, 15000);
 
+// ================= v242 · LE FILTRE DES TYPES SUR LA CARTE =================
+// Le joueur : « ajouter un voile ou filtre montrant le type de zone, pour mieux comprendre ».
+// Un bouton 🏷️ (colonne de droite) colore la carte par type : rose = Ville, vert = Nature, bleu = Eau, brun = Montagne,
+// blanc-bleu = Glace, avec une petite légende. Désactivé par défaut ; le choix est retenu (S.tyv).
+const TYV_COL = { ville: '#f06a92', nature: '#3fb44a', eau: '#1f7fe0', montagne: '#a8663a', glace: '#e8f6ff' };
+function tyvLayers() {
+  return [
+    { id: 'tyv-ville', type: 'fill', 'source-layer': 'landuse', filter: ['match', ['get', 'class'], ['residential', 'commercial', 'retail', 'industrial', 'suburb', 'neighbourhood', 'quarter'], true, false], paint: { 'fill-color': TYV_COL.ville, 'fill-opacity': 0.32 } },
+    { id: 'tyv-nature', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass', 'farmland', 'scrub', 'wetland'], true, false], paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': 0.34 } },
+    { id: 'tyv-parc', type: 'fill', 'source-layer': 'park', paint: { 'fill-color': TYV_COL.nature, 'fill-opacity': 0.26 } },
+    { id: 'tyv-mont', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['rock'], true, false], paint: { 'fill-color': TYV_COL.montagne, 'fill-opacity': 0.5 } },
+    { id: 'tyv-glace', type: 'fill', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['ice'], true, false], paint: { 'fill-color': TYV_COL.glace, 'fill-opacity': 0.85, 'fill-outline-color': '#7ab8e8' } },
+    { id: 'tyv-eau', type: 'fill', 'source-layer': 'water', paint: { 'fill-color': TYV_COL.eau, 'fill-opacity': 0.42 } },
+    { id: 'tyv-riv', type: 'line', 'source-layer': 'waterway', paint: { 'line-color': TYV_COL.eau, 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 14, 5] } },
+  ];
+}
+function tyvApply() {
+  const on = !!S.tyv;
+  ty$(() => {
+    if (typeof map === 'undefined' || !map || !map.getSource || !map.getSource('omt')) return;
+    const L = tyvLayers();
+    if (on) {
+      const st = map.getStyle(), first = (st.layers || []).find(l => l.type === 'symbol' || /^bldg|building|poi/.test(l.id));
+      for (const l of L) if (!map.getLayer(l.id)) map.addLayer(Object.assign({ source: 'omt' }, l), first ? first.id : undefined);
+    } else for (const l of L) if (map.getLayer(l.id)) map.removeLayer(l.id);
+  });
+  ty$(() => {
+    let lg = document.getElementById('tyvLeg');
+    if (on && !lg) { lg = document.createElement('div'); lg.id = 'tyvLeg'; lg.innerHTML = ['ville', 'nature', 'eau', 'montagne', 'glace'].map(t => `<span><i style="background:${TYV_COL[t]}"></i>${TY[t].ico} ${TY[t].nm}</span>`).join('') + `<button data-tyguide="1">?</button>`; document.body.appendChild(lg); }
+    if (!on && lg) lg.remove();
+    const b = document.getElementById('tyvBtn'); if (b) b.classList.toggle('on', on);
+  });
+}
+function tyvBtn() {
+  const host = document.querySelector('.zoom'); if (!host || document.getElementById('tyvBtn')) return;
+  const b = document.createElement('button'); b.id = 'tyvBtn'; b.className = 'icon-btn tyv-b'; b.setAttribute('aria-label', 'Montrer les types sur la carte'); b.textContent = '🏷️';
+  b.addEventListener('click', ev => { ev.stopPropagation(); S.tyv = !S.tyv; save(); tyvApply(); });
+  host.insertBefore(b, host.children[1] || null);
+}
+setInterval(() => { tyvBtn(); if (S.tyv && typeof map !== 'undefined' && map && map.getSource && map.getSource('omt') && !map.getLayer('tyv-eau')) tyvApply(); }, 1500);
+setTimeout(() => { tyvBtn(); tyvApply(); }, 2500);
+(() => { const st = document.createElement('style'); st.textContent = `
+.tyv-b{font-size:18px}.tyv-b.on{background:#fff1c2;box-shadow:0 0 0 3px #e9c46a}
+#tyvLeg{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 104px);transform:translateX(-50%);z-index:30;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94%;background:rgba(255,250,240,.95);border:2px solid var(--ink);border-radius:14px;padding:5px 8px;box-shadow:0 3px 0 rgba(0,0,0,.15);font:700 11.5px var(--display)}
+#tyvLeg span{display:flex;align-items:center;gap:3px;white-space:nowrap}#tyvLeg i{width:12px;height:12px;border-radius:4px;border:1.5px solid rgba(0,0,0,.25)}
+#tyvLeg button{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 11px var(--display);cursor:pointer}
+`; document.head.appendChild(st); })();
+
 // ================= v227 · LE GRAND VOYAGE : LE BUT DU JEU EN UNE IMAGE =================
 // Le joueur (02/12) : « visuellement on ne comprend pas l'objectif global du jeu : on voit une carte, mais on fait quoi, pourquoi ? »
 // « Comme Pokémon : on s'améliore parce que les ennemis sont plus forts. Ici, c'est quoi notre truc ? »
