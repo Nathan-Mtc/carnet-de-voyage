@@ -174,7 +174,7 @@ function natAt(lon, lat) {
   const nm = f => f && f.properties && (f.properties['name:fr'] || f.properties.name || f.properties.name_int) || '';
   // 1. un sommet sous le doigt
   const pk = q(14, ['peak'])[0];
-  if (pk && nm(pk)) { const e = pk.properties.ele; return { cat: 'montagne', name: `${nm(pk)}${e ? ` (${Math.round(e).toLocaleString('fr-FR')} m)` : ''}` }; }
+  if (pk && nm(pk)) { const e = pk.properties.ele; return { cat: 'montagne', ele: e ? Math.round(e) : 0, name: `${nm(pk)}${e ? ` (${Math.round(e).toLocaleString('fr-FR')} m)` : ''}` }; }
   // 2. de l'eau
   const w = q(3, ['water'])[0];
   if (w) { const c = w.properties.class; if (c === 'ocean' || c === 'sea') return null; const lab = q(70, ['water-name'])[0], ww = q(6, ['waterway'])[0];
@@ -186,7 +186,8 @@ function natAt(lon, lat) {
   let cat = lc ? (NAT_LC[lc.properties.subclass] || NAT_LC[lc.properties.class]) : null;
   if (!cat && pa) cat = 'foret';
   if (!cat) return null;
-  return { cat, name: nm(pa) || '' };
+  const pc = pa ? String(pa.properties.class || pa.properties.subclass || '') : '';
+  return { cat, name: nm(pa) || '', res: /national|reserve|protected|nature/.test(pc) ? 1 : 0 };
 }
 pickPoint = (orig => function (lon, lat) {
   if (S.trips[S.sel]) return orig.apply(this, arguments);
@@ -201,7 +202,7 @@ pickPoint = (orig => function (lon, lat) {
   const zn = hab$(() => { const Z = rgZoneAt(lon, lat); if (Z && Z.n) return Z.n; const R = regionAt(lon, lat); return R ? (R.short || R.name) : ''; }, '');
   const name = N.name ? (N.cat === 'montagne' || /^(lac|étang|forêt|bois|parc|rivière|le |la |l’|l')/i.test(N.name) ? N.name : `${T[1]} · ${N.name}`) : `${T[1]}${town ? ` près de ${town}` : zn ? ` · ${zn}` : ''}`;
   const POIC = { lac: 'etang', montagne: 'belvedere', rocher: 'belvedere', neige: 'glacier' }; // des types de lieu que tout le jeu connaît déjà
-  plan.dest = { id: null, name: `${T[0]} ${name}`, country: '', lat, lon, tags: NAT_TAGS[N.cat] || ['campagne'], special: null, cat: POIC[N.cat] || N.cat, nat: N.cat };
+  plan.dest = { id: null, name: `${T[0]} ${name}`, country: '', lat, lon, tags: NAT_TAGS[N.cat] || ['campagne'], special: null, cat: POIC[N.cat] || N.cat, nat: N.cat, ele: N.ele || 0, res: N.res || 0, wname: N.name || '' };
   openSheet('voyage'); drawMarks();
 })(pickPoint);
 window.__hab.nat = natAt; window.__hab.cells = () => Object.keys(exState().c).length; window.__hab.pick = (lon, lat) => { pickPoint(lon, lat); return plan.dest && plan.dest.name + ' / ' + plan.dest.cat; };
