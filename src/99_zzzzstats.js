@@ -25,12 +25,13 @@ function nrgOf(k) {
   return e.v;
 }
 const nrgAdd = (k, n) => { nrgOf(k); const e = stxS().e[k]; e.v = Math.max(0, Math.min(nrgMax(k), e.v + n)); };
-// coût d'un voyage : 1 km ≈ 14, 10 km ≈ 27, 50 km ≈ 50, 150 km ≈ 81 ; lieu difficile (palier 2 / 3) : +10 / +20
+// coût d'un voyage (v249) : 10 + 5,7 × √km ; lieu difficile (palier 2 / 3) : +10 / +20.
+// Énergie pleine = jusqu'où on peut aller : ~60 km au niveau 1, ~400 km au niveau 15, ~1 100 km au niveau 30.
 function nrgCost(dest) {
   if (!dest) return 0;
   const km = stx$(() => kmBetween(homeObj(), dest), 0) || 0;
   const n = stx$(() => (typeof tyReq === 'function' ? (tyReq(dest) || {}).n : 1), 1) || 1;
-  return Math.round(8 + 6 * Math.sqrt(km)) + (n - 1) * 10;
+  return Math.round(10 + 5.7 * Math.sqrt(km)) + (n - 1) * 10;
 }
 const stxKey = d => d ? `${(+d.lon).toFixed(3)}:${(+d.lat).toFixed(3)}` : '';
 // multiplicateur d'expérience selon la nouveauté du lieu (et la distance)
@@ -52,12 +53,15 @@ function stxSnack(k) {
   stx$(() => renderComps()); stx$(() => renderPanel());
 }
 
+const stxLvFor = c => Math.min(STX_MAXLV, Math.max(1, Math.ceil((c - 50) / 5)));
+const stxMaxKm = k => Math.round(Math.pow(Math.max(0, nrgMax(k) - 10) / 5.7, 2));
 function stxWait(k, c) { const m = Math.ceil((c - nrgOf(k)) / (nrgMax(k) / 240)); return m < 60 ? `${Math.max(1, m)} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }
 // ---------- départ : on paie l'énergie, ou on ne part pas ----------
 startTrip = (orig => function () {
   const k = S.sel, dest = plan.dest;
   if (!k || !dest || stxTuto()) return orig.apply(this, arguments);
   const c = nrgCost(dest), v = nrgOf(k);
+  if (c > nrgMax(k)) { toast(`Trop loin pour ${CHARS[k].name} : il faut le niveau ${stxLvFor(c)}.`); return; }
   if (v < c) { toast(`${CHARS[k].name} n’a pas assez d’énergie (${Math.floor(v)} / ${c} ❤️). Un goûter, ou un peu de repos !`); stx$(() => renderPanel()); return; }
   const before = S.trips[k], r = orig.apply(this, arguments);
   stx$(() => { const t = S.trips[k]; if (t && t !== before && !t.stxPaid) { t.stxPaid = c; t.stxKm = Math.round(kmBetween(t.from || homeObj(), t.dest)); stxS().e[k].v = Math.max(0, v - c); save(); renderComps(); } });
@@ -102,6 +106,18 @@ if (typeof lootTrim === 'function') lootTrim = (orig => function (t, k) {
   } finally { t.dist = d; }
 })(lootTrim);
 
+// ---------- v249 · l'énergie remplace l'ancienne portée (Endurance / boussole / plats d'endurance) ----------
+if (typeof dfRange === 'function') dfRange = (orig => function (k) {
+  const R = orig.apply(this, arguments) || {};
+  if (!CHARS[k]) return R;
+  const km = stxMaxKm(k);
+  return Object.assign({}, R, { km, parts: [{ id: 'base', lbl: 'Énergie pleine', km }], sum: km });
+})(dfRange);
+if (typeof dfCheck === 'function') dfCheck = (orig => function (k, d) {
+  const C = orig.apply(this, arguments) || {};
+  return Object.assign({}, C, { ok: true, ex: false, msg: '' });
+})(dfCheck);
+
 // ---------- 1 · barre d'énergie sous chaque portrait ----------
 renderComps = (orig => function () {
   const r = orig.apply(this, arguments);
@@ -128,14 +144,30 @@ renderVoyage = (orig => function (box) {
       <div class="stx-l"><span>❤️ Énergie</span><span class="stx-nb"><i style="width:${Math.round(Math.max(0, v - (ok ? c : 0)) / M * 100)}%"></i><em style="left:${Math.round(Math.max(0, v - c) / M * 100)}%;width:${Math.round(Math.min(v, c) / M * 100)}%"></em></span><b>${Math.floor(v)} → ${ok ? Math.floor(v - c) : '—'} <small>(−${c})</small></b></div>
       <div class="stx-l"><span>🎒 Sac</span><b>${sacOf(k)} sortes d’objets</b></div>
       <div class="stx-l"><span>⭐ Expérience</span>${xpTxt}</div>
-      ${ok ? '' : `<div class="stx-warn">Pas assez d’énergie : prêt dans ${stxWait(k, c)}.${sn ? ` <button class="btn green" data-stxsnack="${k}">🍎 ${esc(sn.name)} (+${snackVal(sn)} ❤️)</button>` : ' Ou récoltez un goûter tout près (boulangerie, marché…).'}</div>`}
+      ${ok ? '' : c > M ? `<div class="stx-warn">Trop loin pour ${esc(CHARS[k].name)} : il faut le niveau ${stxLvFor(c)}. Visez plus près.</div>` : `<div class="stx-warn">Pas assez d’énergie : prêt dans ${stxWait(k, c)}.${sn ? ` <button class="btn green" data-stxsnack="${k}">🍎 ${esc(sn.name)} (+${snackVal(sn)} ❤️)</button>` : ' Ou récoltez un goûter tout près (boulangerie, marché…).'}</div>`}
     </div>`;
     const lock = box.querySelector('.ty-lock');
     if (lock) lock.insertAdjacentHTML('afterend', h); else box.insertAdjacentHTML('afterbegin', h);
+    stxTidy(box, k, d);
     if (!ok) box.querySelectorAll('[data-go], .go, #goBtn, [data-start]').forEach(b => b.classList.add('ty-off'));
   });
   return r;
 })(renderVoyage);
+// v249 · « trop long, trop d'infos, Endurance / Flair / Robustesse en doublon » : un seul écran, dans cet ordre :
+// destination → type du lieu → qui part → énergie / sac / expérience → à trouver ici → bouton Partir. Le reste est retiré.
+function stxTidy(box, k, d) {
+  const q = s => box.querySelector(s);
+  const head = q('.dhead, .poihead'), lock = q('.ty-lock'), stats = q('.stx-v'), loot = q('.cm-loot'), who = q('.dpt-who2'), go = q('.gobar');
+  const keep = [head, lock, who, stats, loot, go].filter(Boolean);
+  if (!head || !go) return;
+  // l'habitant du lieu (familier sauvage) : une petite ligne sous « à trouver ici »
+  const nb = q('.nsbait'); let fauna = '';
+  if (nb) { const m = (nb.textContent || '').match(/([A-ZÀ-Ý][\wÀ-ÿ’' -]{1,30}?) vit ici/); if (m && !/aucun/i.test(m[1])) fauna = `<p class="stx-fauna">🐾 ${esc(m[1].trim())} vit ici</p>`; }
+  [...box.children].forEach(c => { if (!keep.includes(c)) c.remove(); });
+  keep.forEach(e => box.appendChild(e));
+  if (lock) lock.classList.add('stx-mini');
+  if (fauna && loot) loot.insertAdjacentHTML('beforeend', fauna);
+}
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-stxsnack]'); if (!b) return; ev.stopPropagation(); stxSnack(b.dataset.stxsnack); }, true);
 // nourrir un compagnon (onglet Compagnons) rend aussi de l'énergie
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-feed]'); if (!b) return; stx$(() => { const it = (S.inv || []).find(i => i.id === b.dataset.feed); if (it && it.cat === 'n' && S.sel) { nrgAdd(S.sel, snackVal(it)); setTimeout(() => stx$(() => renderComps()), 50); } }); }, true);
@@ -182,6 +214,8 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
 .stx-path .pt.on{opacity:1}.stx-path .pt.on i{border:2.5px solid #f2b32e;background:#fff6dc}
 .stx-path .pt small{font-size:9.5px;line-height:1.15;text-align:center;font-weight:700;margin-top:2px;white-space:nowrap}
 .stx-path .me{position:absolute;top:6px;width:16px;height:16px;border-radius:50%;background:#f2b32e;border:2.5px solid var(--ink,#4a3528);transform:translateX(-50%);box-shadow:0 0 0 4px rgba(242,179,46,.3)}
+.ty-lock.stx-mini{padding:6px 10px!important;margin-bottom:8px!important}.ty-lock.stx-mini .ty-big{font-size:22px!important}.ty-lock.stx-mini div>small,.ty-lock.stx-mini div>span:not(:first-child){font-size:12px}
+.dpt-who2{margin:6px 0 10px}.stx-fauna{margin:6px 0 0;font-size:13px;font-weight:700;color:var(--ink2)}
 .stx-leg{margin:0;font-size:11px;color:var(--ink2);text-align:center}
 `; document.head.appendChild(st); })();
 window.__stx = { dest: (lon, lat, nm) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
