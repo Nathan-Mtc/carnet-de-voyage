@@ -47761,7 +47761,7 @@ renderVoyage = (orig => function (box) {
     const xpTxt = N.m >= 2 ? '<b class="up">beaucoup (lieu nouveau)</b>' : N.m >= 1 ? 'normale' : '<b class="dn">peu (déjà visité)</b>';
     const h = `<div class="stx-v ${ok ? '' : 'no'}">
       <div class="stx-l"><span>❤️ Énergie</span><span class="stx-nb"><i style="width:${Math.round(Math.max(0, v - (ok ? c : 0)) / M * 100)}%"></i><em style="left:${Math.round(Math.max(0, v - c) / M * 100)}%;width:${Math.round(Math.min(v, c) / M * 100)}%"></em></span><b>${Math.floor(v)} → ${ok ? Math.floor(v - c) : '—'} <small>(−${c})</small></b></div>
-      <div class="stx-l"><span>🎒 Sac</span><b>${sacOf(k)} sortes d’objets</b></div>
+      <div class="stx-l"><span>🎒 Sac</span><b>${sacOf(k)} objets différents <small>(${sacOf(k) < 8 ? `${sacOf(k) + 1} au niv. ${(sacOf(k) - 2) * 10}` : 'maximum'})</small></b></div>
       <div class="stx-l"><span>⭐ Expérience</span>${xpTxt}</div>
       ${ok ? '' : c > M ? `<div class="stx-warn">Trop loin pour ${esc(CHARS[k].name)} : il faut le niveau ${stxLvFor(c)}. Visez plus près.</div>` : `<div class="stx-warn">Pas assez d’énergie : prêt dans ${stxWait(k, c)}.${sn ? ` <button class="btn green" data-stxsnack="${k}">🍎 ${esc(sn.name)} (+${snackVal(sn)} ❤️)</button>` : ' Ou récoltez un goûter tout près (boulangerie, marché…).'}</div>`}
     </div>`;
@@ -47784,7 +47784,21 @@ function stxTidy(box, k, d) {
   if (nb) { const m = (nb.textContent || '').match(/([A-ZÀ-Ý][\wÀ-ÿ’' -]{1,30}?) vit ici/); if (m && !/aucun/i.test(m[1])) fauna = `<p class="stx-fauna">🐾 ${esc(m[1].trim())} vit ici</p>`; }
   [...box.children].forEach(c => { if (!keep.includes(c)) c.remove(); });
   keep.forEach(e => box.appendChild(e));
-  if (lock) lock.classList.add('stx-mini');
+  // v254 · « pas clair qui peut partir, le type n'est pas affiché » : le type du lieu va dans l'en-tête de « Qui part ? »
+  // et chaque familier porte son type (ceux qui ne peuvent pas y aller sont pâlis, avec une petite croix).
+  const R = stx$(() => tyReq(d), null);
+  if (R && TY[R.t] && who) {
+    const T = TY[R.t], lab = who.querySelector('.trjwk');
+    if (lab) lab.remove();
+    who.insertAdjacentHTML('beforebegin', `<p class="stx-wh"><span>Qui part ?</span><em class="stx-ty t-${R.t}">${T.ico} Ici : familiers <b>${T.nm}</b> uniquement${R.n > 1 ? ` · niv. ${TY_LV[R.n - 1]}+` : ''}</em><button class="ty-q" data-tyguide="1" aria-label="Les types">?</button></p>`);
+    who.querySelectorAll('.trjwb[data-trjwho]').forEach(b => {
+      const kk = b.dataset.trjwho, t = stx$(() => tyOf(kk), null), okT = t === R.t;
+      b.insertAdjacentHTML('beforeend', `<i class="stx-tyc${okT ? ' ok' : ''}">${t && TY[t] ? TY[t].ico : '?'}</i>`);
+      if (!okT) b.classList.add('stx-no');
+    });
+    if (!who.querySelector('.trjwb:not(.stx-no)')) who.insertAdjacentHTML('afterend', `<p class="stx-none">Aucun de vos familiers n’est ${T.ico} ${T.nm} pour l’instant : choisissez un autre lieu.</p>`);
+    if (lock) lock.remove();
+  } else if (lock) lock.classList.add('stx-mini');
   box.querySelectorAll('.dpt-duo, .eqd').forEach(e => e.remove()); // v251 : « Avec qui ? » retiré
   if (fauna && loot) loot.insertAdjacentHTML('beforeend', fauna);
 }
@@ -47836,6 +47850,12 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
 .stx-path .me{position:absolute;top:6px;width:16px;height:16px;border-radius:50%;background:#f2b32e;border:2.5px solid var(--ink,#4a3528);transform:translateX(-50%);box-shadow:0 0 0 4px rgba(242,179,46,.3)}
 .ty-lock.stx-mini{padding:6px 10px!important;margin-bottom:8px!important}.ty-lock.stx-mini .ty-big{font-size:22px!important}.ty-lock.stx-mini div>small,.ty-lock.stx-mini div>span:not(:first-child){font-size:12px}
 .dpt-who2{margin:6px 0 10px}.stx-fauna{margin:6px 0 0;font-size:13px;font-weight:700;color:var(--ink2)}
+.stx-wh{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 6px}.stx-wh>span{font:800 12.5px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.stx-ty{font-style:normal;font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eef6ea;border:2px solid #9fd0a6}.stx-ty b{font:800 13px var(--display)}
+.stx-ty.t-eau{background:#e8f2fc;border-color:#9cc4ec}.stx-ty.t-ville{background:#fff2dc;border-color:#ecc27a}.stx-ty.t-montagne{background:#f5ebe2;border-color:#c9a283}.stx-ty.t-glace{background:#eef8fc;border-color:#b5dbe9}.stx-ty.t-chaud{background:#fdebe4;border-color:#ef9f86}
+.stx-wh .ty-q{position:static!important;width:26px;height:26px;font-size:13px;flex:none}.stx-none{margin:4px 0 0;font-size:12.5px;font-weight:700;color:#a8323a}
+.trjwb{position:relative}.stx-tyc{position:absolute;top:-2px;left:-2px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #e5d6bb;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;z-index:2}
+.stx-tyc.ok{border-color:#4caf50}.trjwb.stx-no{opacity:.4;filter:grayscale(.6)}.trjwb.stx-no::after{content:'✕';position:absolute;top:2px;right:6px;font:800 14px var(--display);color:#c0392b}
 .stx-leg{margin:0;font-size:11px;color:var(--ink2);text-align:center}
 `; document.head.appendChild(st); })();
 window.__stx = { dest: (lon, lat, nm) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
