@@ -34,7 +34,7 @@ const gqById = id => gqS().items.find(x => x.id === id);
 const gqNm = q => GQ[q.s].nm[q.t - 1], gqVal = q => GQ[q.s].v[q.t - 1];
 const gqOn = k => (gqS().on[k] || []).map(gqById).filter(Boolean);
 const gqWho = id => Object.keys(gqS().on).find(k => (gqS().on[k] || []).includes(id));
-const gqBonus = k => { const b = { pv: 0, att: 0, def: 0, vit: 0 }; gqOn(k).forEach(q => { b[q.s] += gqVal(q); }); return b; };
+let gqBonus = k => { const b = { pv: 0, att: 0, def: 0, vit: 0 }; gqOn(k).forEach(q => { b[q.s] += gqVal(q); }); return b; };
 const gqMat = t => (S.inv || []).filter(it => it && !it.special && !it.qid && !it.quest && !it.equipped && !it.locked && it.cat !== 'n' && (it.rarity || 0) >= GQ_MINR[t - 1])
   .sort((a, b) => (a.rarity || 0) - (b.rarity || 0));
 function gqCraft(s, t) {
@@ -77,7 +77,7 @@ function gqHTML(k) {
   <div class="cp-acts"><button class="btn green" data-gqclose="1">Terminé</button></div></div>`;
   return h;
 }
-const gqOpen = k => { if (CHARS[k]) showModal(gqHTML(k)); };
+let gqOpen = k => { if (CHARS[k]) showModal(gqHTML(k)); };
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-gqon],[data-gqoff],[data-gqmk],[data-gqclose],[data-gqopen]'); if (!t) return;
   ev.stopPropagation(); const k = gqFor || S.sel;
@@ -94,8 +94,8 @@ renderVoyage = (orig => function (box) {
   const r = orig.apply(this, arguments);
   cb$(() => {
     const k = S.sel, d = plan.dest, v = box && box.querySelector('.stx-v'); if (!k || !d || !v || S.trips[k]) return;
-    const st = cbStats(k), on = gqOn(k);
-    v.insertAdjacentHTML('beforeend', `<div class="stx-l cb-vrow"><span>🎽 Équip.</span><button class="cb-eqbtn" data-gqopen="${k}">${[0, 1, 2].map(i => on[i] ? `<i>${GQ[on[i].s].ic}</i>` : '<i class="e"></i>').join('')}<b>${CB_ST.slice(1).map(s => `${CB_IC[s]}${st[s]}`).join(' ')}</b><em>›</em></button></div>`);
+    const st = cbStats(k), n = cb$(() => usWornItems(k).length, 0);
+    v.insertAdjacentHTML('beforeend', `<div class="stx-l cb-vrow"><span>👕 Équip.</span><button class="cb-eqbtn" data-gqopen="${k}"><small>${n ? `${n} habit${n > 1 ? 's' : ''}` : 'aucun habit'}</small><b>${CB_ST.slice(1).map(s => `${CB_IC[s]}${st[s]}`).join(' ')}</b><em>›</em></button></div>`);
   });
   return r;
 })(renderVoyage);
@@ -103,7 +103,7 @@ renderVoyage = (orig => function (box) {
 // ---------- fiche du familier : les 4 stats ----------
 if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
   const h = orig.apply(this, arguments);
-  return cb$(() => { const st = cbStats(k); return h.replace('<div class="stx-s">', `<div class="stx-s"><div class="cb-stats">${CB_ST.slice(1).map(s => `<span>${CB_IC[s]} ${CB_NM[s]} <b>${st[s]}</b>${st.g[s] ? ` <em>+${st.g[s]}</em>` : ''}</span>`).join('')}<button class="btn cream sm" data-gqopen="${k}">🎽 Équiper</button></div>`); }, h);
+  return cb$(() => { const st = cbStats(k); return h.replace('<div class="stx-s">', `<div class="stx-s"><div class="cb-stats">${CB_ST.slice(1).map(s => `<span>${CB_IC[s]} ${CB_NM[s]} <b>${st[s]}</b>${st.g[s] ? ` <em>+${st.g[s]}</em>` : ''}</span>`).join('')}<button class="btn cream sm" data-gqopen="${k}">👕 Équiper</button></div>`); }, h);
 })(fdxInfoHTML);
 
 // ---------- le combat ----------
@@ -230,7 +230,7 @@ habShow = (orig => function () {
 .cb-stats .btn{margin-left:auto}
 .cb-vrow .cb-eqbtn{flex:1;display:flex;align-items:center;gap:4px;border:2px solid #e3d6bd;border-radius:12px;background:#fff;padding:3px 8px;cursor:pointer}
 .cb-eqbtn i{font-style:normal;width:24px;height:24px;border-radius:7px;background:#fff6dc;border:1.5px solid #e6c97a;display:flex;align-items:center;justify-content:center;font-size:14px}.cb-eqbtn i.e{background:#faf6ee;border:1.5px dashed #cbbd9f}
-.cb-eqbtn b{margin-left:auto;font:800 12px var(--display)}.cb-eqbtn em{font-style:normal;font-weight:800;color:var(--ink2)}
+.cb-eqbtn small{font-size:12px;font-weight:700;color:var(--ink2)}.cb-eqbtn b{margin-left:auto;font:800 12px var(--display)}.cb-eqbtn em{font-style:normal;font-weight:800;color:var(--ink2)}
 .gq{display:flex;flex-direction:column;gap:8px}.gq h2{margin:0;text-align:center}.gq h3{margin:4px 0 0;font:800 14px var(--display)}.gq h3 small{font-weight:600;color:var(--ink2)}
 .gq-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.gq-slot{min-height:46px;border-radius:12px;border:2px dashed #cbbd9f;display:flex;align-items:center;justify-content:center;font-size:11px;color:#a89878;font-weight:700;text-align:center;padding:3px;position:relative;background:#fffdf7}
 .gq-slot.on{border:2px solid #e6c97a;background:#fff6dc;color:var(--ink);flex-direction:column;cursor:pointer}.gq-slot.on i{position:absolute;top:1px;right:5px;font-style:normal;font-size:10px}
