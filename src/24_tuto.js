@@ -380,7 +380,7 @@ function tuShow(st, g) {
     const ft = el.querySelector('.tu-ft');
     ft.innerHTML = tuSkipAsk
       ? `<button class="btn cream sm" data-tu="stay">Continuer</button><button class="btn gold sm" data-tu="skipok">Passer</button>`
-      : `<span class="tu-pg" aria-label="Étape ${st.num} sur 10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < st.num - 1 ? 'on' : i === st.num - 1 ? 'cur' : ''}"></i>`).join('')}</span>${ok ? `<button class="btn green sm tu-ok" data-tu="ok">${ok}</button>` : `<button class="tu-skip" data-tu="skip">Passer le tutoriel</button>`}`;
+      : `<span class="tu-pg" aria-label="Étape ${st.num} sur 7">${Array.from({ length: 7 }, (_, i) => `<i class="${i < st.num - 1 ? 'on' : i === st.num - 1 ? 'cur' : ''}"></i>`).join('')}</span>${ok ? `<button class="btn green sm tu-ok" data-tu="ok">${ok}</button>` : `<button class="tu-skip" data-tu="skip">Passer le tutoriel</button>`}`;
     if (ok && !tuSkipAsk) ft.insertAdjacentHTML('beforeend', '');
     bub.classList.remove('pop'); void bub.offsetWidth; if (!tuReduce()) bub.classList.add('pop');
   }

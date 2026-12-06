@@ -128,7 +128,7 @@ function dpcAlert(R) {
   h += `<div class="dpc-al-who"><img src="${portraitURI(k)}" alt="" width="40" height="44"><b>${esc(nm)} pour ce voyage</b></div>${dpcBarsHTML(k, d)}`;
   if (box) h += box;
   else if (miss.length) h += `<p class="dpc-al-m">Il manque : ${miss.map(m => esc(m.lbl)).join(', ')}.</p>`;
-  h += `<div class="dpc-al-f"><b>En cas d’échec :</b><ul><li>↩️ demi-tour avant d’arriver</li><li>🎒 des objets perdus en route</li><li>🩹 ${esc(nm)} rentre blessé${dpc$(() => compE(k), '')} : repos au foyer (${P ? 40 : 20} min)</li></ul></div>`;
+  h += `<div class="dpc-al-f"><b>En cas d’échec :</b><ul><li>↩️ demi-tour avant d’arriver</li><li>🎒 des objets perdus en route</li></ul></div>`;
   h += `<div class="dpc-al-b">${typeof gdStart === 'function' ? '<button class="btn gold" data-dpcguide="1">🧭 Me guider</button>' : ''}<button class="btn green" data-closemodal="1">Se préparer</button></div>`;
   if (!R.block) h += `<button class="dpc-anyway" data-dpcgo="1">Partir quand même</button>`;
   showModal(h + `</div>`);

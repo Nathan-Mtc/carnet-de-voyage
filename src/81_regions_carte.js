@@ -216,7 +216,7 @@ const RC_KM = 25, RC_STONES = 3;
 if (typeof rgClaim === 'function') rgClaim = (orig => function (id) {
   const was = !!rgState().claimed[id];
   const r = orig.apply(this, arguments);
-  if (!was && rgState().claimed[id]) { rc$(() => gainStones(RC_STONES)); rc$(save); rc$(() => toast(`🏅 Région complète : +${RC_STONES} pierres d’étoile et +${RC_KM} km de portée pour toujours !`)); }
+  if (!was && rgState().claimed[id]) { rc$(() => gainStones(RC_STONES)); rc$(save); rc$(() => toast(`🏅 Région complète : +${RC_STONES} pierres d’étoile !`)); }
   return r;
 })(rgClaim);
 if (typeof dfRange === 'function') dfRange = (orig => function () {
@@ -225,7 +225,7 @@ if (typeof dfRange === 'function') dfRange = (orig => function () {
   return r;
 })(dfRange);
 if (typeof rgDetail === 'function') rgDetail = (orig => function () {
-  return String(orig.apply(this, arguments)).replace('pièces et la médaille', `pièces, ${RC_STONES} pierres d’étoile, +${RC_KM} km de portée pour toujours et la médaille`);
+  return String(orig.apply(this, arguments)).replace('pièces et la médaille', `pièces, ${RC_STONES} pierres d’étoile et la médaille`);
 })(rgDetail);
 
 // ---------- rafraîchissements ----------
