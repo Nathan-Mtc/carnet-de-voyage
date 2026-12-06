@@ -47780,7 +47780,17 @@ renderVoyage = (orig => function (box) {
 // destination → type du lieu → qui part → énergie / sac / expérience → à trouver ici → bouton Partir. Le reste est retiré.
 function stxTidy(box, k, d) {
   const q = s => box.querySelector(s);
-  const head = q('.dhead, .poihead'), lock = q('.ty-lock'), stats = q('.stx-v'), loot = q('.cm-loot'), who = q('.dpt-who2'), go = q('.gobar');
+  const head = q('.dhead, .poihead'), lock = q('.ty-lock'), stats = q('.stx-v');
+  let loot = q('.cm-loot');
+  const who = q('.dpt-who2'), go = q('.gobar');
+  // v258 : les lieux du quartier (« Récolter ici ») n'avaient pas de « À trouver ici » : on le construit
+  if (!loot) stx$(() => {
+    const T = stx$(() => lootTable(d.poi ? [d.cat] : (d.tags || ['campagne'])), []), common = T.filter(x => x.d[3] < 2).slice(0, 5), rare = T.filter(x => x.d[3] >= 2).sort((a, b) => b.d[3] - a.d[3]).slice(0, 2);
+    const ic = (x, r) => { const it = { name: x.d[0], cat: x.d[1], sub: x.d[2], rarity: x.d[3], look: x.d[4], color: x.d[5] }; return `<span class="dfl${r ? ' rare' : ''}" title="${esc(it.name)}">${itemIcon(it)}</span>`; };
+    const w = document.createElement('div'); w.className = 'cm-loot';
+    w.innerHTML = `<h4 class="dfh">À trouver ici</h4>${common.length + rare.length ? `<div class="dfls">${common.map(x => ic(x, 0)).join('')}${rare.map(x => ic(x, 1)).join('')}</div>` : ''}`;
+    box.insertBefore(w, go); loot = w;
+  });
   const keep = [head, lock, who, stats, loot, go].filter(Boolean);
   if (!head || !go) return;
   // l'habitant du lieu (familier sauvage) : une petite ligne sous « à trouver ici »
@@ -47878,7 +47888,7 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
 .stx-fam i{position:absolute;top:1px;right:4px;font-style:normal;color:#e0a800;font-size:12px}.stx-fam.rare{border-color:#e6c97a}
 .stx-leg{margin:0;font-size:11px;color:var(--ink2);text-align:center}
 `; document.head.appendChild(st); })();
-window.__stx = { dest: (lon, lat, nm, cat) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: cat || "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
+window.__stx = { dest: (lon, lat, nm, cat, poi) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: cat || "boulangerie", poi: !!poi }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
 
 // ================= v250 · LES COMBATS ET L'ÉQUIPEMENT (comme Pokémon) =================
 // Décidé avec le joueur (06/12, maquette jouable validée) :
