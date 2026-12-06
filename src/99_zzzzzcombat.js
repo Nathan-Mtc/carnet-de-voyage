@@ -118,6 +118,15 @@ function cbStart() {
   CB = { k, h, P, wty, wl, w: { hp: wmax, max: wmax, att: wb.att, def: wb.def, vit: wb.vit }, bait: 0, log: `${h.id === 'miette' ? 'Une petite souris' : esc(h.art.charAt(0).toUpperCase() + h.art.slice(1))} sauvage apparaît !`, mode: '', over: '', busy: false };
   return true;
 }
+// v253 · un familier GARDE certains lieux (défis, lieux verrouillés, frontières) : on le bat (K.O.) pour passer.
+function cbGuard(G) {
+  const k = S.sel; if (!CHARS[k]) return;
+  if (S.trips && S.trips[k]) { toast(`${CHARS[k].name} est en voyage : choisissez un autre compagnon en haut de l’écran.`); return; }
+  const b = cbBase(G.lv, G.ty), mx = 40 + 8 * G.lv, h = habById(G.sp) || HAB_SP[0];
+  CB = { k, h, P: { place: G.place || '' }, wty: G.ty, wl: G.lv, gd: G, w: { hp: mx, max: mx, att: Math.round(b.att * 1.15), def: Math.round(b.def * 1.15), vit: Math.round(b.vit * 1.1) }, bait: 0,
+    log: `👑 ${esc(G.nm)} garde ${G.place ? `« ${esc(G.place)} »` : 'ce lieu'}. Battez-le pour passer !`, mode: '', over: '', busy: false };
+  cbShow();
+}
 const cbTame = () => { const f = CB.w.hp / CB.w.max; return Math.min(0.95, (0.08 + 0.8 * (1 - f)) * (CB.h.rare ? 0.7 : 1) + CB.bait); };
 const cbDmg = (a, d, e) => Math.max(2, Math.round((a * e - d * 0.5) * (0.85 + Math.random() * 0.3)));
 function cbHTML() {
@@ -126,41 +135,46 @@ function cbHTML() {
   const stars = Math.round(cbTame() * 5);
   const sts = o => `<span class="cb-sts"><i>⚔️ ${o.att}</i><i>🛡️ ${o.def}</i><i>💨 ${o.vit}</i></span>`;
   let acts = '';
-  if (C.over) acts = C.over === 'win' ? `<button class="btn green" data-cb="fdx">📖 Voir au Familidex</button><button class="btn cream sm" data-cb="end">Plus tard</button>` : `<button class="btn green" data-cb="end">Continuer</button>`;
+  if (C.over === 'gdwin') acts = `<button class="btn green" data-cb="end">${esc(C.gd.btn || 'Continuer')}</button>`;
+  else if (C.over) acts = C.over === 'win' ? `<button class="btn green" data-cb="fdx">📖 Voir au Familidex</button><button class="btn cream sm" data-cb="end">Plus tard</button>` : `<button class="btn green" data-cb="end">Continuer</button>`;
   else if (C.mode === 'bag') {
     const foods = {}; (S.inv || []).filter(i => i && i.cat === 'n' && !i.special && !i.qid).forEach(i => { (foods[i.name] = foods[i.name] || []).push(i); });
-    const bait = habBait(h);
+    const bait = C.gd ? null : habBait(h);
     acts = Object.entries(foods).slice(0, 4).map(([n, L]) => `<button class="cb-b" data-cb="eat:${esc(n)}">🍎 ${esc(n)} ×${L.length}<small>+${snackVal(L[0])} ❤️</small></button>`).join('')
       + (bait ? `<button class="cb-b gold" data-cb="bait">🎁 ${esc(bait.name)}<small>plus facile à apprivoiser</small></button>` : '')
       + (Object.keys(foods).length || bait ? '' : '<p class="small">Rien à utiliser dans le sac (goûters, appâts…).</p>')
       + `<button class="cb-b cream" data-cb="back">← Retour</button>`;
-  } else acts = `<button class="cb-b red" data-cb="atk">⚔️ Attaquer</button><button class="cb-b" data-cb="bag">🎒 Sac</button>
+  } else if (C.gd) acts = `<button class="cb-b red" data-cb="atk">⚔️ Attaquer</button><button class="cb-b" data-cb="bag">🎒 Sac</button><button class="cb-b cream" data-cb="run" style="grid-column:1/-1">🏃 Fuir</button>`;
+  else acts = `<button class="cb-b red" data-cb="atk">⚔️ Attaquer</button><button class="cb-b" data-cb="bag">🎒 Sac</button>
     <button class="cb-b green" data-cb="tame">🐾 Apprivoiser<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</small></button><button class="cb-b cream" data-cb="run">🏃 Fuir</button>`;
   return `<div class="cb ${C.busy ? 'busy' : ''}">
-  <div class="cb-side foe"><div class="cb-card"><b>${esc(h.nm)} <small>${TY[C.wty].ico} niv. ${C.wl}${h.rare ? ' · ★ rare' : ''}</small></b>${sts(w)}${bar(w.hp, w.max)}<small>❤️ ${Math.max(0, Math.round(w.hp))} / ${w.max}</small></div><span class="cb-pet ${C.over === 'ko' ? 'cb-flee' : ''}">${habArt(h.id, C.over === 'win' ? 'rire' : 'content')}</span></div>
+  <div class="cb-side foe"><div class="cb-card"><b>${esc(C.gd ? C.gd.nm : h.nm)} <small>${TY[C.wty].ico} niv. ${C.wl}${C.gd ? ' · 👑' : h.rare ? ' · ★ rare' : ''}</small></b>${sts(w)}${bar(w.hp, w.max)}<small>❤️ ${Math.max(0, Math.round(w.hp))} / ${w.max}</small></div><span class="cb-pet ${C.over === 'ko' ? 'cb-flee' : ''}">${habArt(h.id, C.over === 'win' ? 'rire' : 'content')}</span></div>
   <div class="cb-side me"><span class="cb-pet">${cb$(() => drawChar(C.k, null, 'content', 'cbme' + uidGen()), '')}</span><div class="cb-card"><b>${esc(CHARS[C.k].name)} <small>${TY[ty].ico} niv. ${me.lv}</small></b>${sts(me)}${bar(me.pv, me.pvMax)}<small>❤️ ${me.pv} / ${me.pvMax}</small></div></div>
   <p class="cb-log">${C.log}</p><div class="cb-acts">${acts}</div></div>`;
 }
 const cbShow = () => showModal(cbHTML());
+const cbFoeNm = () => CB.gd ? CB.gd.nm : CB.h.nm;
 function cbFoeTurn(pre) {
   CB.busy = true; cbShow();
   setTimeout(() => {
     if (!CB || CB.over) return; const me = cbStats(CB.k), e = cbEff(CB.wty, me.ty), d = cbDmg(CB.w.att, me.def, e);
     nrgAdd(CB.k, -d); CB.busy = false;
     const tag = e > 1 ? ' C’est super efficace !' : e < 1 ? ' Ce n’est pas très efficace.' : '';
-    if (nrgOf(CB.k) <= 0) { CB.over = 'lose'; CB.log = `${pre} ${esc(CB.h.nm)} riposte : −${d}.${tag} ${esc(CHARS[CB.k].name)} est épuisé et rentre se reposer.`; habSt().pend = null; }
-    else CB.log = `${pre} ${esc(CB.h.nm)} riposte : −${d} ❤️.${tag}`;
+    if (nrgOf(CB.k) <= 0) { CB.over = 'lose'; CB.log = `${pre} ${esc(cbFoeNm())} riposte : −${d}.${tag} ${esc(CHARS[CB.k].name)} est épuisé et rentre se reposer.`; habSt().pend = null; }
+    else CB.log = `${pre} ${esc(cbFoeNm())} riposte : −${d} ❤️.${tag}`;
     save(); cbShow(); cb$(() => renderComps());
   }, 750);
 }
 function cbAttack() {
   const me = cbStats(CB.k), e = cbEff(me.ty, CB.wty), tag = e > 1 ? ' C’est super efficace !' : e < 1 ? ' Ce n’est pas très efficace…' : '';
   const hit = () => { const d = cbDmg(me.att, CB.w.def, e); CB.w.hp -= d; return d; };
-  const ko = () => { if (CB.w.hp > 0) return false; CB.over = 'ko'; habSt().pend = null; save(); CB.log = `${esc(CB.h.nm)} est K.O. et s’enfuit… Il fallait l’apprivoiser avant !`; return true; };
+  const ko = () => { if (CB.w.hp > 0) return false;
+    if (CB.gd) { CB.over = 'gdwin'; cb$(() => CB.gd.win()); save(); CB.log = `👑 ${esc(CB.gd.nm)} est battu ! ${esc(CB.gd.msg || 'Le lieu est ouvert.')}`; try { confetti(false); } catch (e) {} return true; }
+    CB.over = 'ko'; habSt().pend = null; save(); CB.log = `${esc(CB.h.nm)} est K.O. et s’enfuit… Il fallait l’apprivoiser avant !`; return true; };
   if (me.vit >= CB.w.vit) { const d = hit(); if (ko()) return cbShow(); cbFoeTurn(`${esc(CHARS[CB.k].name)} frappe le premier : −${d}.${tag}`); }
   else {
     CB.busy = true; const d0 = cbDmg(CB.w.att, me.def, cbEff(CB.wty, me.ty)); nrgAdd(CB.k, -d0);
-    CB.log = `${esc(CB.h.nm)} est plus rapide : −${d0} ❤️.`; cbShow();
+    CB.log = `${esc(cbFoeNm())} est plus rapide : −${d0} ❤️.`; cbShow();
     setTimeout(() => {
       CB.busy = false;
       if (nrgOf(CB.k) <= 0) { CB.over = 'lose'; habSt().pend = null; CB.log = `${esc(CHARS[CB.k].name)} est épuisé et rentre se reposer.`; save(); return cbShow(); }
@@ -184,6 +198,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-cb]'); if (!b || !CB) return; ev.stopPropagation();
   if (CB.busy) return;
   const a = b.dataset.cb;
+  if (a === 'end' && CB.gd && CB.over === 'gdwin' && CB.gd.after) { const f = CB.gd.after; CB = null; $('modal').hidden = true; cb$(f); return; }
   if (a === 'end') { CB = null; $('modal').hidden = true; cb$(() => renderComps()); return; }
   if (a === 'fdx') { CB = null; $('modal').hidden = true; cb$(() => renderComps()); setTimeout(() => cb$(() => fdxOpen()), 80); return; }
   if (a === 'bag') { CB.mode = 'bag'; return cbShow(); }
