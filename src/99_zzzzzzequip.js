@@ -62,3 +62,45 @@ if (typeof renderCompagnons === 'function') renderCompagnons = (orig => function
 .eqx-feed{margin-top:8px}
 `; document.head.appendChild(st); })();
 window.__eqx = { add: (sub, name, r) => { S.inv.push({ id: "tv" + uidGen(), cat: "v", sub, name, rarity: r || 0, look: "beret" }); return "ok"; }, stats: clothStats, txt: clothTxt, open: () => gqOpen(S.sel), tabs: () => SUBTABS.compagnons.map(x => x[1]).join(","), wear: () => { const it = (S.inv || []).find(x => x.cat === "v"); if (!it) return "pas d habit"; S.outfits[S.sel].worn = S.outfits[S.sel].worn || {}; S.outfits[S.sel].worn[it.sub] = it.id; renderPanel(); return it.name + " " + clothTxt(it); } };
+
+// ================= v255 · NOURRIR = EXPÉRIENCE + ÉNERGIE, ET LE PORTRAIT OUVRE CE MENU =================
+// Le joueur : « quand je nourris le familier il gagne quoi ? » → de l'expérience et de l'énergie, rien d'autre
+// (les « pouvoirs » de stade et la joie cachée du Foyer, restes de l'ancien système, sont retirés).
+// « Quand on clique sur le familier en haut, on tombe sur ce menu » : toucher le portrait d'un familier à la maison
+// ouvre Compagnons › Équipement (penderie, stats, Nourrir) ; s'il est en voyage, on suit son voyage comme avant.
+if (typeof pgFeed === 'function') pgFeed = function (k, id) {
+  const it = (S.inv || []).find(i => i.id === id && i.cat === 'n'); if (!it || !S.prog[k] || !S.comps[k]) return null;
+  if (eqx$(() => tasteOf(k, it), 'like') === 'hate') return null;
+  const st0 = eqx$(() => pgStage(k), 0), lv0 = S.prog[k].lvl, love = eqx$(() => tasteOf(k, it), 'like') === 'love';
+  const g = snackVal(it);
+  S.inv.splice(S.inv.indexOf(it), 1);
+  const xp = addXP(k, pgFoodXP(k, it)); nrgAdd(k, g);
+  S.stats.fed = (S.stats.fed || 0) + 1;
+  const st1 = eqx$(() => pgStage(k), st0); eqx$(() => { pgState().pw[k] = st1; });
+  save(); eqx$(() => renderComps());
+  toast(`${CHARS[k].name} se régale${love ? ' (son plat préféré : XP ×2)' : ''} : +${xp} XP · +${g} ❤️${S.prog[k].lvl > lv0 ? ` · niveau ${S.prog[k].lvl} !` : ''}`);
+  eqx$(() => pgCheck());
+  return { xp, st0, st1 };
+};
+// sur chaque plat : l'expérience ET l'énergie qu'il donne ; plus de ligne « pouvoir »
+if (typeof pgFeedHTML === 'function') pgFeedHTML = (orig => function (k) {
+  const h = orig.apply(this, arguments);
+  return eqx$(() => {
+    const T = document.createElement('div'); T.innerHTML = h;
+    T.querySelectorAll('.pg-pow').forEach(e => e.remove());
+    T.querySelectorAll('.pg-fd[data-pgfeed]').forEach(b => {
+      const id = b.dataset.pgfeed.split(':').slice(1).join(':'), it = (S.inv || []).find(i => i.id === id), sm = b.querySelector('small');
+      if (it && sm) sm.innerHTML = `${sm.textContent} XP<br>+${snackVal(it)} ❤️`;
+    });
+    return T.innerHTML;
+  }, h);
+})(pgFeedHTML);
+// toucher le portrait (en haut) : le menu du familier
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('#hudComps .hc-btn[data-sel]'); if (!b) return;
+  const k = b.dataset.sel; if (!CHARS[k] || (S.trips && S.trips[k]) || eqx$(() => tuOn(), false)) return;
+  ev.stopPropagation(); ev.preventDefault();
+  eqx$(() => { if (S.sel !== k) selectComp(k); });
+  compView = 'garde'; openSheet('compagnons'); renderPanel();
+}, true);
+(() => { const st = document.createElement('style'); st.textContent = `.pg-fd small{line-height:1.15;text-align:center}`; document.head.appendChild(st); })();
