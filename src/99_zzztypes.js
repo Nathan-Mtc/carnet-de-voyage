@@ -42,14 +42,18 @@ function tyReq(d) {
     case 'foret': return { t: 'nature', n: d.res ? 2 : 1 };
     default: return { t: 'nature', n: 1 };
   }
+  const A = { parc: ['nature', 'ville'], jardin: ['nature', 'ville'], zoo: ['nature', 'ville'], port: ['eau', 'ville'], belvedere: ['nature', 'montagne'] }[d.cat];
+  if (A) return { t: A[0], n: 1, alt: A[1] };
   return { t: TY_CAT[d.cat] || 'ville', n: 1 };
 }
-const tyOk = (k, R) => !R || (tyOf(k) === R.t && tyTier(k) >= R.n);
+// v256 : certains lieux acceptent deux types (les « passerelles ») : parcs et jardins 🌿 ou 🏘️, ports 💧 ou 🏘️, belvédères 🌿 ou ⛰️
+const tyOk = (k, R) => !R || ((tyOf(k) === R.t && tyTier(k) >= R.n) || (!!R.alt && tyOf(k) === R.alt));
+const tyNm = R => `${TY[R.t].nm}${R.alt ? ` ou ${TY[R.alt].nm}` : ''}`, tyIco = R => `${TY[R.t].ico}${R.alt ? TY[R.alt].ico : ''}`;
 const tyReqTxt = R => `${TY[R.t].ico} ${TY[R.t].cap} ${R.n}`;
 // ---------- on ne part pas sans la bonne capacité ----------
 startTrip = (orig => function () {
   const R = ty$(() => (typeof tuOn === 'function' && tuOn()) ? null : tyReq(plan.dest), null);
-  if (R && !tyOk(S.sel, R)) { toast(`Ici, uniquement les familiers ${TY[R.t].ico} ${TY[R.t].nm}${R.n > 1 ? ` de niveau ${TY_LV[R.n - 1]} ou plus` : ''}.`); return; }
+  if (R && !tyOk(S.sel, R)) { toast(`Ici, uniquement les familiers ${tyIco(R)} ${tyNm(R)}${R.n > 1 ? ` de niveau ${TY_LV[R.n - 1]} ou plus` : ''}.`); return; }
   return orig.apply(this, arguments);
 })(startTrip);
 // ---------- la fiche de voyage le dit clairement ----------
@@ -67,7 +71,7 @@ renderVoyage = (orig => function (box) {
     const R = tyReq(plan.dest); if (!R) return;
     const ok = tyOk(S.sel, R), who = fdxAll().filter(k => tyOk(k, R)), T = TY[R.t];
     const names = who.slice(0, 3).map(k => esc(CHARS[k].name)).join(', ');
-    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${T.ico}</span><div><b>Ici : familiers ${T.nm} uniquement${R.n > 1 ? ` (niv. ${TY_LV[R.n - 1]}+)` : ''}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${T.ico} ${T.nm} : c’est parti !` : who.length ? `Prenez ${names} (dans le Familidex si besoin).` : `Aucun de vos familiers n’est ${T.nm}${R.n > 1 ? ' à ce niveau' : ''} pour l’instant.`}</small></div></div>`;
+    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${tyIco(R)}</span><div><b>Ici : familiers ${tyNm(R)} uniquement${R.n > 1 ? ` (niv. ${TY_LV[R.n - 1]}+)` : ''}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${TY[tyOf(S.sel)].ico} ${TY[tyOf(S.sel)].nm} : c’est parti !` : who.length ? `Prenez ${names} (dans le Familidex si besoin).` : `Aucun de vos familiers n’est ${tyNm(R)}${R.n > 1 ? ' à ce niveau' : ''} pour l’instant.`}</small></div></div>`;
     box.insertAdjacentHTML('afterbegin', h);
     if (!ok) box.querySelectorAll('[data-go], .go, #goBtn, [data-start]').forEach(b => b.classList.add('ty-off'));
   });

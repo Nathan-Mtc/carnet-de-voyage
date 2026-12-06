@@ -104,3 +104,7 @@ document.addEventListener('click', ev => {
   compView = 'garde'; openSheet('compagnons'); renderPanel();
 }, true);
 (() => { const st = document.createElement('style'); st.textContent = `.pg-fd small{line-height:1.15;text-align:center}`; document.head.appendChild(st); })();
+// v256 · « pourquoi quand j'envoie quelqu'un en expédition ça dézoome ? » : au départ, la carte ne bouge plus.
+let eqxKeep = 0;
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#goBtn')) eqxKeep = Date.now(); }, true);
+if (typeof zoomTo === 'function') zoomTo = (orig => function () { if (Date.now() - eqxKeep < 1500) return; return orig.apply(this, arguments); })(zoomTo);

@@ -174,13 +174,13 @@ function stxTidy(box, k, d) {
   if (R && TY[R.t] && who) {
     const T = TY[R.t], lab = who.querySelector('.trjwk');
     if (lab) lab.remove();
-    who.insertAdjacentHTML('beforebegin', `<p class="stx-wh"><span>Qui part ?</span><em class="stx-ty t-${R.t}">${T.ico} Ici : familiers <b>${T.nm}</b> uniquement${R.n > 1 ? ` · niv. ${TY_LV[R.n - 1]}+` : ''}</em><button class="ty-q" data-tyguide="1" aria-label="Les types">?</button></p>`);
+    who.insertAdjacentHTML('beforebegin', `<p class="stx-wh"><span>Qui part ?</span><em class="stx-ty t-${R.t}">${tyIco(R)} Ici : familiers <b>${tyNm(R)}</b> uniquement${R.n > 1 ? ` · niv. ${TY_LV[R.n - 1]}+` : ''}</em><button class="ty-q" data-tyguide="1" aria-label="Les types">?</button></p>`);
     who.querySelectorAll('.trjwb[data-trjwho]').forEach(b => {
-      const kk = b.dataset.trjwho, t = stx$(() => tyOf(kk), null), okT = t === R.t;
+      const kk = b.dataset.trjwho, t = stx$(() => tyOf(kk), null), okT = t === R.t || (!!R.alt && t === R.alt);
       b.insertAdjacentHTML('beforeend', `<i class="stx-tyc${okT ? ' ok' : ''}">${t && TY[t] ? TY[t].ico : '?'}</i>`);
       if (!okT) b.classList.add('stx-no');
     });
-    if (!who.querySelector('.trjwb:not(.stx-no)')) who.insertAdjacentHTML('afterend', `<p class="stx-none">Aucun de vos familiers n’est ${T.ico} ${T.nm} pour l’instant : choisissez un autre lieu.</p>`);
+    if (!who.querySelector('.trjwb:not(.stx-no)')) who.insertAdjacentHTML('afterend', `<p class="stx-none">Aucun de vos familiers n’est ${tyIco(R)} ${tyNm(R)} pour l’instant : choisissez un autre lieu.</p>`);
     if (lock) lock.remove();
   } else if (lock) lock.classList.add('stx-mini');
   box.querySelectorAll('.dpt-duo, .eqd').forEach(e => e.remove()); // v251 : « Avec qui ? » retiré
@@ -242,4 +242,4 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
 .stx-tyc.ok{border-color:#4caf50}.trjwb.stx-no{opacity:.4;filter:grayscale(.6)}.trjwb.stx-no::after{content:'✕';position:absolute;top:2px;right:6px;font:800 14px var(--display);color:#c0392b}
 .stx-leg{margin:0;font-size:11px;color:var(--ink2);text-align:center}
 `; document.head.appendChild(st); })();
-window.__stx = { dest: (lon, lat, nm) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
+window.__stx = { dest: (lon, lat, nm, cat) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: cat || "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };

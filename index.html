@@ -47250,14 +47250,18 @@ function tyReq(d) {
     case 'foret': return { t: 'nature', n: d.res ? 2 : 1 };
     default: return { t: 'nature', n: 1 };
   }
+  const A = { parc: ['nature', 'ville'], jardin: ['nature', 'ville'], zoo: ['nature', 'ville'], port: ['eau', 'ville'], belvedere: ['nature', 'montagne'] }[d.cat];
+  if (A) return { t: A[0], n: 1, alt: A[1] };
   return { t: TY_CAT[d.cat] || 'ville', n: 1 };
 }
-const tyOk = (k, R) => !R || (tyOf(k) === R.t && tyTier(k) >= R.n);
+// v256 : certains lieux acceptent deux types (les « passerelles ») : parcs et jardins 🌿 ou 🏘️, ports 💧 ou 🏘️, belvédères 🌿 ou ⛰️
+const tyOk = (k, R) => !R || ((tyOf(k) === R.t && tyTier(k) >= R.n) || (!!R.alt && tyOf(k) === R.alt));
+const tyNm = R => `${TY[R.t].nm}${R.alt ? ` ou ${TY[R.alt].nm}` : ''}`, tyIco = R => `${TY[R.t].ico}${R.alt ? TY[R.alt].ico : ''}`;
 const tyReqTxt = R => `${TY[R.t].ico} ${TY[R.t].cap} ${R.n}`;
 // ---------- on ne part pas sans la bonne capacité ----------
 startTrip = (orig => function () {
   const R = ty$(() => (typeof tuOn === 'function' && tuOn()) ? null : tyReq(plan.dest), null);
-  if (R && !tyOk(S.sel, R)) { toast(`Ici, uniquement les familiers ${TY[R.t].ico} ${TY[R.t].nm}${R.n > 1 ? ` de niveau ${TY_LV[R.n - 1]} ou plus` : ''}.`); return; }
+  if (R && !tyOk(S.sel, R)) { toast(`Ici, uniquement les familiers ${tyIco(R)} ${tyNm(R)}${R.n > 1 ? ` de niveau ${TY_LV[R.n - 1]} ou plus` : ''}.`); return; }
   return orig.apply(this, arguments);
 })(startTrip);
 // ---------- la fiche de voyage le dit clairement ----------
@@ -47275,7 +47279,7 @@ renderVoyage = (orig => function (box) {
     const R = tyReq(plan.dest); if (!R) return;
     const ok = tyOk(S.sel, R), who = fdxAll().filter(k => tyOk(k, R)), T = TY[R.t];
     const names = who.slice(0, 3).map(k => esc(CHARS[k].name)).join(', ');
-    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${T.ico}</span><div><b>Ici : familiers ${T.nm} uniquement${R.n > 1 ? ` (niv. ${TY_LV[R.n - 1]}+)` : ''}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${T.ico} ${T.nm} : c’est parti !` : who.length ? `Prenez ${names} (dans le Familidex si besoin).` : `Aucun de vos familiers n’est ${T.nm}${R.n > 1 ? ' à ce niveau' : ''} pour l’instant.`}</small></div></div>`;
+    const h = `<div class="ty-lock ${ok ? 'ok' : 'no'}"><span class="ty-big">${tyIco(R)}</span><div><b>Ici : familiers ${tyNm(R)} uniquement${R.n > 1 ? ` (niv. ${TY_LV[R.n - 1]}+)` : ''}</b><small class="ty-who">${ok ? `${esc(CHARS[S.sel].name)} est ${TY[tyOf(S.sel)].ico} ${TY[tyOf(S.sel)].nm} : c’est parti !` : who.length ? `Prenez ${names} (dans le Familidex si besoin).` : `Aucun de vos familiers n’est ${tyNm(R)}${R.n > 1 ? ' à ce niveau' : ''} pour l’instant.`}</small></div></div>`;
     box.insertAdjacentHTML('afterbegin', h);
     if (!ok) box.querySelectorAll('[data-go], .go, #goBtn, [data-start]').forEach(b => b.classList.add('ty-off'));
   });
@@ -47790,13 +47794,13 @@ function stxTidy(box, k, d) {
   if (R && TY[R.t] && who) {
     const T = TY[R.t], lab = who.querySelector('.trjwk');
     if (lab) lab.remove();
-    who.insertAdjacentHTML('beforebegin', `<p class="stx-wh"><span>Qui part ?</span><em class="stx-ty t-${R.t}">${T.ico} Ici : familiers <b>${T.nm}</b> uniquement${R.n > 1 ? ` · niv. ${TY_LV[R.n - 1]}+` : ''}</em><button class="ty-q" data-tyguide="1" aria-label="Les types">?</button></p>`);
+    who.insertAdjacentHTML('beforebegin', `<p class="stx-wh"><span>Qui part ?</span><em class="stx-ty t-${R.t}">${tyIco(R)} Ici : familiers <b>${tyNm(R)}</b> uniquement${R.n > 1 ? ` · niv. ${TY_LV[R.n - 1]}+` : ''}</em><button class="ty-q" data-tyguide="1" aria-label="Les types">?</button></p>`);
     who.querySelectorAll('.trjwb[data-trjwho]').forEach(b => {
-      const kk = b.dataset.trjwho, t = stx$(() => tyOf(kk), null), okT = t === R.t;
+      const kk = b.dataset.trjwho, t = stx$(() => tyOf(kk), null), okT = t === R.t || (!!R.alt && t === R.alt);
       b.insertAdjacentHTML('beforeend', `<i class="stx-tyc${okT ? ' ok' : ''}">${t && TY[t] ? TY[t].ico : '?'}</i>`);
       if (!okT) b.classList.add('stx-no');
     });
-    if (!who.querySelector('.trjwb:not(.stx-no)')) who.insertAdjacentHTML('afterend', `<p class="stx-none">Aucun de vos familiers n’est ${T.ico} ${T.nm} pour l’instant : choisissez un autre lieu.</p>`);
+    if (!who.querySelector('.trjwb:not(.stx-no)')) who.insertAdjacentHTML('afterend', `<p class="stx-none">Aucun de vos familiers n’est ${tyIco(R)} ${tyNm(R)} pour l’instant : choisissez un autre lieu.</p>`);
     if (lock) lock.remove();
   } else if (lock) lock.classList.add('stx-mini');
   box.querySelectorAll('.dpt-duo, .eqd').forEach(e => e.remove()); // v251 : « Avec qui ? » retiré
@@ -47858,7 +47862,7 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
 .stx-tyc.ok{border-color:#4caf50}.trjwb.stx-no{opacity:.4;filter:grayscale(.6)}.trjwb.stx-no::after{content:'✕';position:absolute;top:2px;right:6px;font:800 14px var(--display);color:#c0392b}
 .stx-leg{margin:0;font-size:11px;color:var(--ink2);text-align:center}
 `; document.head.appendChild(st); })();
-window.__stx = { dest: (lon, lat, nm) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
+window.__stx = { dest: (lon, lat, nm, cat) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: cat || "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
 
 // ================= v250 · LES COMBATS ET L'ÉQUIPEMENT (comme Pokémon) =================
 // Décidé avec le joueur (06/12, maquette jouable validée) :
@@ -48227,6 +48231,10 @@ document.addEventListener('click', ev => {
   compView = 'garde'; openSheet('compagnons'); renderPanel();
 }, true);
 (() => { const st = document.createElement('style'); st.textContent = `.pg-fd small{line-height:1.15;text-align:center}`; document.head.appendChild(st); })();
+// v256 · « pourquoi quand j'envoie quelqu'un en expédition ça dézoome ? » : au départ, la carte ne bouge plus.
+let eqxKeep = 0;
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#goBtn')) eqxKeep = Date.now(); }, true);
+if (typeof zoomTo === 'function') zoomTo = (orig => function () { if (Date.now() - eqxKeep < 1500) return; return orig.apply(this, arguments); })(zoomTo);
 
 // ================= v253 · UN FAMILIER GARDE LE LIEU =================
 // Le joueur (06/12) : « on enlève le fait d'avoir besoin d'équipement pour les gardiens, on remplace avec un familier qui
