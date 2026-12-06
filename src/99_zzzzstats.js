@@ -184,7 +184,15 @@ function stxTidy(box, k, d) {
     if (lock) lock.remove();
   } else if (lock) lock.classList.add('stx-mini');
   box.querySelectorAll('.dpt-duo, .eqd').forEach(e => e.remove()); // v251 : « Avec qui ? » retiré
-  if (fauna && loot) loot.insertAdjacentHTML('beforeend', fauna);
+  // v257 · objets ET familiers qu'on peut trouver ici : déjà obtenus = en couleur, sinon silhouette (comme au Familidex)
+  if (loot) stx$(() => {
+    const h4 = loot.querySelector('h4.dfh'); if (h4) h4.innerHTML = 'À trouver ici <small class="stx-lg">en gris : pas encore trouvé</small>';
+    loot.querySelectorAll('.dfl').forEach(t => { const nm = (t.getAttribute('title') || '').split(' · ')[0]; if (!(S.dex && S.dex[nm])) t.classList.add('stx-sil'); });
+    const L = stx$(() => habCands(d), []).sort((a, b) => (a.rare || 0) - (b.rare || 0));
+    if (L.length) loot.insertAdjacentHTML('beforeend', `<p class="stx-fh">🐾 Familiers qui vivent ici</p><div class="stx-fams">${L.map(f => { const got = stx$(() => habHas(f.id), false);
+      return `<button class="stx-fam${got ? ' got' : ''}${f.rare ? ' rare' : ''}" data-habinfo="${f.id}" title="${got ? esc(f.nm) : 'Pas encore rencontré'}">${f.rare ? '<i>★</i>' : ''}<span>${stx$(() => habArt(f.id, 'content'), '')}</span><small>${got ? esc(f.nm) : '???'}</small></button>`; }).join('')}</div>`);
+    else if (fauna) loot.insertAdjacentHTML('beforeend', fauna);
+  });
 }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-stxsnack]'); if (!b) return; ev.stopPropagation(); stxSnack(b.dataset.stxsnack); }, true);
 // nourrir un compagnon (onglet Compagnons) rend aussi de l'énergie
@@ -240,6 +248,14 @@ if (typeof fdxInfoHTML === 'function') fdxInfoHTML = (orig => function (k) {
 .stx-wh .ty-q{position:static!important;width:26px;height:26px;font-size:13px;flex:none}.stx-none{margin:4px 0 0;font-size:12.5px;font-weight:700;color:#a8323a}
 .trjwb{position:relative}.stx-tyc{position:absolute;top:-2px;left:-2px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #e5d6bb;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;z-index:2}
 .stx-tyc.ok{border-color:#4caf50}.trjwb.stx-no{opacity:.4;filter:grayscale(.6)}.trjwb.stx-no::after{content:'✕';position:absolute;top:2px;right:6px;font:800 14px var(--display);color:#c0392b}
+.stx-lg{font:600 11px var(--body,inherit);text-transform:none;letter-spacing:0;color:#a89878;margin-left:6px}
+.dfl.stx-sil svg,.dfl.stx-sil img{filter:brightness(0);opacity:.22}.dfl.stx-sil{background:#f6f1e6;border-style:dashed}
+.stx-fh{margin:10px 0 4px;font:800 12.5px var(--display);color:var(--ink2)}
+.stx-fams{display:flex;flex-wrap:wrap;gap:6px}.stx-fam{position:relative;width:62px;border:2px dashed #d8c9ab;border-radius:12px;background:#f6f1e6;padding:2px 2px 3px;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.stx-fam span{width:52px;height:52px;display:block}.stx-fam span svg{width:100%;height:100%;filter:brightness(0);opacity:.2}
+.stx-fam small{font:800 10.5px var(--display);color:#a89878;max-width:58px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stx-fam.got{border:2px solid #9fd0a6;background:#fff}.stx-fam.got span svg{filter:none;opacity:1}.stx-fam.got small{color:var(--ink)}
+.stx-fam i{position:absolute;top:1px;right:4px;font-style:normal;color:#e0a800;font-size:12px}.stx-fam.rare{border-color:#e6c97a}
 .stx-leg{margin:0;font-size:11px;color:var(--ink2);text-align:center}
 `; document.head.appendChild(st); })();
 window.__stx = { dest: (lon, lat, nm, cat) => { plan.dest = { name: nm || "Test", lon, lat, tags: ["ville"], cat: cat || "boulangerie" }; openSheet("voyage"); }, nrgOf, nrgMax, nrgCost, sacOf, nrgAdd, snackOf, sheet: stxSheetHTML, S: stxS };
