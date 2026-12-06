@@ -14,7 +14,7 @@ const STX_MAXLV = 50;
 const stx$ = (f, d) => { try { return f(); } catch (e) { console.error('stats', e); return d; } };
 const stxS = () => { if (!S.stx || typeof S.stx !== 'object') S.stx = { e: {}, v: {} }; S.stx.e = S.stx.e || {}; S.stx.v = S.stx.v || {}; return S.stx; };
 const stxLv = k => Math.min(STX_MAXLV, (S.prog && S.prog[k] && S.prog[k].lvl) || 1);
-const nrgMax = k => 50 + 5 * stxLv(k);                       // 55 au niveau 1 → 300 au niveau 50
+let nrgMax = k => 50 + 5 * stxLv(k);                       // 55 au niveau 1 → 300 au niveau 50
 const sacOf = k => 3 + Math.floor(stxLv(k) / 10);           // 3 → 8
 const stxTuto = () => { try { return typeof tuOn === 'function' && tuOn(); } catch (e) { return false; } };
 function nrgOf(k) {
