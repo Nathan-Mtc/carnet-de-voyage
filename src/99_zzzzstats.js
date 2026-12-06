@@ -118,6 +118,9 @@ if (typeof dfCheck === 'function') dfCheck = (orig => function (k, d) {
   return Object.assign({}, C, { ok: true, ex: false, msg: '' });
 })(dfCheck);
 
+// v251 : plus de compagnon de route
+if (typeof eqPlanDuo === 'function') eqPlanDuo = () => { try { plan.eqDuo = null; } catch (e) {} return null; };
+
 // ---------- 1 · barre d'énergie sous chaque portrait ----------
 renderComps = (orig => function () {
   const r = orig.apply(this, arguments);
@@ -166,6 +169,7 @@ function stxTidy(box, k, d) {
   [...box.children].forEach(c => { if (!keep.includes(c)) c.remove(); });
   keep.forEach(e => box.appendChild(e));
   if (lock) lock.classList.add('stx-mini');
+  box.querySelectorAll('.dpt-duo, .eqd').forEach(e => e.remove()); // v251 : « Avec qui ? » retiré
   if (fauna && loot) loot.insertAdjacentHTML('beforeend', fauna);
 }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-stxsnack]'); if (!b) return; ev.stopPropagation(); stxSnack(b.dataset.stxsnack); }, true);

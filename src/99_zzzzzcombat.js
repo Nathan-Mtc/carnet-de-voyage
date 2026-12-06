@@ -124,8 +124,9 @@ function cbHTML() {
   const C = CB, me = cbStats(C.k), h = C.h, w = C.w, ty = me.ty;
   const bar = (v, m) => { const f = Math.max(0, v) / m; return `<span class="cb-hp"><i style="width:${(f * 100).toFixed(0)}%;background:${f < 0.3 ? '#e5484d' : f < 0.6 ? '#f2a33a' : '#4caf50'}"></i></span>`; };
   const stars = Math.round(cbTame() * 5);
+  const sts = o => `<span class="cb-sts"><i>⚔️ ${o.att}</i><i>🛡️ ${o.def}</i><i>💨 ${o.vit}</i></span>`;
   let acts = '';
-  if (C.over) acts = `<button class="btn green" data-cb="end">${C.over === 'win' ? 'Super !' : 'Continuer'}</button>`;
+  if (C.over) acts = C.over === 'win' ? `<button class="btn green" data-cb="fdx">📖 Voir au Familidex</button><button class="btn cream sm" data-cb="end">Plus tard</button>` : `<button class="btn green" data-cb="end">Continuer</button>`;
   else if (C.mode === 'bag') {
     const foods = {}; (S.inv || []).filter(i => i && i.cat === 'n' && !i.special && !i.qid).forEach(i => { (foods[i.name] = foods[i.name] || []).push(i); });
     const bait = habBait(h);
@@ -136,8 +137,8 @@ function cbHTML() {
   } else acts = `<button class="cb-b red" data-cb="atk">⚔️ Attaquer</button><button class="cb-b" data-cb="bag">🎒 Sac</button>
     <button class="cb-b green" data-cb="tame">🐾 Apprivoiser<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</small></button><button class="cb-b cream" data-cb="run">🏃 Fuir</button>`;
   return `<div class="cb ${C.busy ? 'busy' : ''}">
-  <div class="cb-side foe"><div class="cb-card"><b>${esc(h.nm)} <small>${TY[C.wty].ico} niv. ${C.wl}${h.rare ? ' · ★ rare' : ''}</small></b>${bar(w.hp, w.max)}<small>${Math.max(0, Math.round(w.hp))} / ${w.max}</small></div><span class="cb-pet ${C.over === 'ko' ? 'cb-flee' : ''}">${habArt(h.id, C.over === 'win' ? 'rire' : 'content')}</span></div>
-  <div class="cb-side me"><span class="cb-pet">${cb$(() => drawChar(C.k, null, 'content', 'cbme' + uidGen()), '')}</span><div class="cb-card"><b>${esc(CHARS[C.k].name)} <small>${TY[ty].ico} niv. ${me.lv}</small></b>${bar(me.pv, me.pvMax)}<small>${me.pv} / ${me.pvMax} · ⚔️${me.att} 🛡️${me.def} 💨${me.vit}</small></div></div>
+  <div class="cb-side foe"><div class="cb-card"><b>${esc(h.nm)} <small>${TY[C.wty].ico} niv. ${C.wl}${h.rare ? ' · ★ rare' : ''}</small></b>${sts(w)}${bar(w.hp, w.max)}<small>❤️ ${Math.max(0, Math.round(w.hp))} / ${w.max}</small></div><span class="cb-pet ${C.over === 'ko' ? 'cb-flee' : ''}">${habArt(h.id, C.over === 'win' ? 'rire' : 'content')}</span></div>
+  <div class="cb-side me"><span class="cb-pet">${cb$(() => drawChar(C.k, null, 'content', 'cbme' + uidGen()), '')}</span><div class="cb-card"><b>${esc(CHARS[C.k].name)} <small>${TY[ty].ico} niv. ${me.lv}</small></b>${sts(me)}${bar(me.pv, me.pvMax)}<small>❤️ ${me.pv} / ${me.pvMax}</small></div></div>
   <p class="cb-log">${C.log}</p><div class="cb-acts">${acts}</div></div>`;
 }
 const cbShow = () => showModal(cbHTML());
@@ -170,8 +171,12 @@ function cbAttack() {
 function cbWin() {
   const { h, P } = CB, s = habSt(), before = new Set(Object.keys(S.comps));
   addComp({ sp: h.id, from: { how: 'rencontre', place: P.place } });
-  const id = Object.keys(S.comps).find(x => !before.has(x)); s.got[h.id] = (s.got[h.id] || 0) + 1; s.pend = null; save();
-  CB.over = 'win'; CB.log = `${esc(h.nm)} vous fait confiance… Il rejoint votre équipe !`;
+  const id = Object.keys(S.comps).find(x => !before.has(x)); s.got[h.id] = (s.got[h.id] || 0) + 1; s.pend = null;
+  // v251 : un nouveau familier ne rejoint jamais directement l'équipe : il est rangé au Familidex
+  cb$(() => { if (id && S.fdxT && S.fdxT.includes(id) && S.fdxT.length > 1) S.fdxT = S.fdxT.filter(x => x !== id); });
+  save(); cb$(() => renderComps());
+  const nm = (id && S.comps[id] && S.comps[id].name) || h.nm;
+  CB.over = 'win'; CB.log = `${esc(nm)} vous fait confiance ! ${h.fem ? "Elle" : "Il"} est rangé${h.fem ? "e" : ""} dans votre Familidex 📖 (partie « Rangés »). Touchez-${h.fem ? "la" : "le"} pour le prendre dans l’équipe.`;
   try { confetti(false); } catch (e) {}
   cbShow();
 }
@@ -180,6 +185,7 @@ document.addEventListener('click', ev => {
   if (CB.busy) return;
   const a = b.dataset.cb;
   if (a === 'end') { CB = null; $('modal').hidden = true; cb$(() => renderComps()); return; }
+  if (a === 'fdx') { CB = null; $('modal').hidden = true; cb$(() => renderComps()); setTimeout(() => cb$(() => fdxOpen()), 80); return; }
   if (a === 'bag') { CB.mode = 'bag'; return cbShow(); }
   if (a === 'back') { CB.mode = ''; return cbShow(); }
   if (a === 'run') { habSt().pend = null; save(); CB.over = 'run'; CB.log = `${esc(CHARS[CB.k].name)} rentre tranquillement.`; return cbShow(); }
@@ -214,6 +220,7 @@ habShow = (orig => function () {
 .cb-card{flex:1;background:#fffaf0;border:2.5px solid var(--ink,#4a3528);border-radius:14px;padding:6px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .cb-card b{font:800 14px var(--display);display:flex;justify-content:space-between;gap:6px}.cb-card b small{font:700 11px var(--body,inherit);color:var(--ink2)}.cb-card>small{font-size:11px;color:var(--ink2);font-weight:700}
 .cb-hp{display:block;height:10px;border-radius:6px;background:#efe6d6;overflow:hidden;border:1.5px solid rgba(0,0,0,.15)}.cb-hp i{display:block;height:100%;transition:width .45s}
+.cb-sts{display:flex;gap:4px;flex-wrap:wrap}.cb-sts i{font-style:normal;font:800 11.5px var(--display);background:#f6efe2;border-radius:8px;padding:1px 6px}
 .cb-log{margin:2px 0;min-height:42px;font-size:14px;line-height:1.4;font-weight:700;background:#fff;border-radius:12px;padding:8px 10px;border:2px solid #eadfca}
 .cb-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px}.cb-acts>.btn{grid-column:1/-1}.cb-acts>p{grid-column:1/-1;margin:0}
 .cb-b{border:2.5px solid var(--ink,#4a3528);border-radius:14px;background:#fff;padding:9px 6px;font:800 14px var(--display);display:flex;flex-direction:column;align-items:center;gap:1px;box-shadow:0 3px 0 var(--ink,#4a3528);cursor:pointer}

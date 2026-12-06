@@ -148,5 +148,5 @@ try { fdxInit(); } catch (e) {}
 window.__fdx = { team: () => fdxTeam(), all: () => fdxAll(), open: fdxOpen };
 try { const t = fdxTeam(); if (t.length && !t.includes(S.sel) && !(S.trips && S.trips[S.sel])) S.sel = t[0]; } catch (e) {}
 // un nouveau compagnon prend une place libre ; sinon il est rangé au Familidex
-GAME.on('comp:new', e => { try { const t = fdxTeam(); if (e && e.id && fdxOk(e.id) && !t.includes(e.id) && t.length < FDX_MAX) { S.fdxT = [...t, e.id]; save(); } } catch (er) {} });
+GAME.on('comp:new', e => { try { const t = fdxTeam(); if (e && e.id && fdxOk(e.id) && !t.includes(e.id) && t.length === 0) { S.fdxT = [...t, e.id]; save(); } } catch (er) {} });
 window.__fdx.add = sp => addComp({ sp });
