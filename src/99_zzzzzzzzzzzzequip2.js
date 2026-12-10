@@ -117,3 +117,9 @@ rcx$(() => { for (let i = BQ_CAT.length - 1; i >= 0; i--) if (BQ_CAT[i].k === 't
 .rc-go{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 `; document.head.appendChild(st); })();
 window.__rc = { n: () => RECIPES.filter(r => r.rg).length, ex: id => RECIPES.filter(r => r.rg === (id || 'ara')).map(r => r.out[0] + ' ' + clothTxt({ name: r.out[0], cat: 'v' }) + ' ' + r.ing.map(x => x.join('×')).join(',')) };
+// v271 · au Marché mondial, chaque habit à vendre affiche ses stats (on sait ce qu'on achète)
+if (typeof mkRowBuy === 'function') mkRowBuy = (orig => function (l) {
+  const h = orig.apply(this, arguments);
+  return rcx$(() => (l && l.data && l.data.cat === 'v') ? h.replace(/(<b class="mk-t">[\s\S]*?<\/b>)/, `$1<span class="mk-cst">${clothTxt(l.data)}</span>`) : h, h);
+})(mkRowBuy);
+(() => { const st = document.createElement('style'); st.textContent = `.mk-cst{display:block;font:800 12px var(--display);color:#2b8a4a}`; document.head.appendChild(st); })();
