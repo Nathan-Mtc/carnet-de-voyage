@@ -100,7 +100,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-rcgo]'); if (!b) return; ev.stopPropagation();
   rcx$(() => { $('modal').hidden = true; }); rcx$(() => gvClose());
   if (b.dataset.rcgo === 'atelier') { rcx$(() => { hmRoom = 'couture'; }); openSheet('village'); }
-  else { rcx$(() => { bqMCat = 'mode'; }); openSheet('boutique'); }
+  else { openSheet('boutique'); rcx$(() => { bView = 'marche'; mkCat = 'mode'; mkView = 'acheter'; }); }
   rcx$(() => renderPanel());
 }, true);
 // ---------- les outils de l'ancien système ne sont plus vendus ----------
