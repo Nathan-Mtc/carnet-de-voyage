@@ -120,3 +120,51 @@ if (typeof qmShow === 'function') qmShow = (orig => function (id) { return orig.
 .mo-in .gv-in.mo{padding:0;background:none}.mo-in .mo-k{color:var(--ink2);text-shadow:none}
 .mo-in .mo-goal h2{font-size:19px}
 `; document.head.appendChild(st); })();
+
+// ---------- v265 · les tampons du carnet rapportent de vraies récompenses, affichées AVANT ----------
+// Le joueur : « dans le carnet, les tampons, il faut que ça nous donne des récompenses, sinon ça sert à rien ».
+// Tampon : 40 🪙 + 10 💎 (★ difficile : 80 🪙 + 20 💎) · thème complet : un habit rare (équipement) · carnet complet :
+// un habit légendaire + 90 💎 (un tirage ×10 au Portail). Les tampons « Faune » parlent des familiers de la région.
+const MO_TR = h => h ? { c: 80, p: 20 } : { c: 40, p: 10 };
+const moRwTxt = r => `${r.c} 🪙 + ${r.p} 💎`;
+function moCloth(minR) {
+  const L = RECIPES.filter(r => r.kind === 'Vêtement' && r.out && (r.out[3] || 0) >= minR); const P = L.length ? L : RECIPES.filter(r => r.kind === 'Vêtement');
+  const R = P[Math.floor(Math.random() * P.length)]; if (!R) return null;
+  const it = makeItem(R.out, 0, S.home, [], {}); it.rarity = Math.max(it.rarity || 0, minR); S.inv.push(it); return it;
+}
+mo$(() => {
+  const own = (rid, f) => { const L = HAB_SP.filter(h => h.reg === rid), P = L.length ? L : HAB_SP; return P.filter(f).filter(h => mo$(() => habHas(h.id), false)).length; };
+  const set = (id, txt, need, fn) => { const T = ZR_ST.find(x => x[0] === id); if (T) { T[2] = txt; T[3] = need; T[4] = fn; } };
+  set('f_meet', 'Apprivoiser un familier de la région', 1, id => own(id, () => true));
+  set('f_own', 'Apprivoiser 3 familiers différents de la région', 3, id => own(id, () => true));
+  set('f_rare', 'Apprivoiser le familier rare ★ de la région', 1, id => own(id, h => h.rare));
+});
+zrCheck = function (rid, quiet) {
+  if (!rid || !RG[rid]) return 0;
+  const r = zrR(rid), news = []; let c = 0, p = 0; const gifts = [];
+  for (const T of ZR_ST) if (!r.got[T[0]] && zrDone(rid, T)) { r.got[T[0]] = Date.now(); const R = MO_TR(T[5]); c += R.c; p += R.p; news.push(T); }
+  for (const [th, ico, tn] of ZR_TH) if (!r.th[th] && ZR_ST.filter(T => T[1] === th).every(T => r.got[T[0]])) { r.th[th] = Date.now(); const it = moCloth(2); if (it) gifts.push(`${ico} ${tn} complet : ${it.name}`); }
+  if (!r.full && ZR_ST.every(T => r.got[T[0]])) { r.full = Date.now(); p += 90; const it = moCloth(4); if (it) gifts.push(`📒 carnet complet : ${it.name} (légendaire)`); }
+  if (!c && !p && !gifts.length) return 0;
+  S.coins = (S.coins || 0) + c; mo$(() => gainStones(p)); mo$(() => renderTop()); mo$(save);
+  if (!quiet || gifts.length) {
+    const nm = moNm(rid), head = news.length === 1 ? `📒 Tampon ${nm} : ${news[0][2]}` : news.length ? `📒 ${news.length} tampons ${nm}` : `📒 ${nm}`;
+    setTimeout(() => mo$(() => toast(`${head} · +${c} 🪙 +${p} 💎${gifts.length ? ` · 🎁 ${gifts.join(' · ')}` : ''}`)), 2600);
+  }
+  return p;
+};
+if (typeof zrHTML === 'function') zrHTML = (orig => function (rid) {
+  const h = orig.apply(this, arguments);
+  return mo$(() => {
+    const T = document.createElement('div'); T.innerHTML = h; const id = zrCur;
+    // la récompense de chaque tampon, visible avant
+    T.querySelectorAll('.zr-s').forEach((el, i) => { const S0 = ZR_ST[i]; if (!S0) return; const ok = el.classList.contains('ok'); el.insertAdjacentHTML('beforeend', `<em class="mo-zrw${ok ? ' got' : ''}">${ok ? '✓ ' : '🎁 '}${moRwTxt(MO_TR(S0[5]))}</em>`); });
+    T.querySelectorAll('.zr-th small').forEach(s => { s.textContent = s.textContent.replace(/ · ✓ \+5 ⭐/, ' · ✓ habit rare reçu'); s.insertAdjacentHTML('beforeend', s.textContent.includes('reçu') ? '' : ' · 🎁 un habit rare si complet'); });
+    T.querySelectorAll('.zr-n').forEach(e => { e.textContent = 'Chaque tampon rapporte des pièces 🪙 et des pierres d’étoile 💎 ; un thème complet, un habit rare ; le carnet entier, un habit légendaire et 90 💎.'; });
+    const gd = T.querySelectorAll('.zr-gd'); if (gd[0]) gd[0].remove();
+    if (gd[1]) { const n = zrCount(id); gd[1].textContent = n >= ZR_NEED ? `👑 Le gardien de ${moNm(id)} vous attend : Quêtes › Le voyage › Affronter.` : `👑 Le gardien de ${moNm(id)} ne reçoit que les vrais connaisseurs : ${ZR_NEED} tampons (encore ${ZR_NEED - n}). Il donne le badge ${moIco(id)}.`; }
+    T.querySelectorAll('.zr-sum').forEach(e => { e.innerHTML = e.innerHTML.replace(/ · ⭐ \d+ pierres d’étoile/, ''); });
+    return T.innerHTML;
+  }, h);
+})(zrHTML);
+(() => { const st = document.createElement('style'); st.textContent = `.mo-zrw{display:block;font-style:normal;font:800 11px var(--display);color:#9a6a00;margin-top:2px}.mo-zrw.got{color:#2b8a4a}`; document.head.appendChild(st); })();
