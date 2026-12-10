@@ -48871,8 +48871,8 @@ function moRegHTML(id) {
 }
 let moFromGv = false;
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-moreg],[data-moback],[data-mocmp]'); if (!t) return; ev.stopPropagation(); ev.preventDefault();
-  if (t.dataset.mocmp) { moCmpK = t.dataset.mocmp; if (document.getElementById('gvX')) gvOpen(); else mo$(() => { qmTab = 'voyage'; qtOpenPage(); }); return; }
+  const t = ev.target.closest && ev.target.closest('[data-moreg],[data-moback]'); if (!t) return; ev.stopPropagation(); ev.preventDefault();
+  if (t.dataset.mocmp) return;
   if (t.dataset.moreg) { moFromGv = !!document.getElementById('gvX'); mo$(() => gvClose()); showModal(moRegHTML(t.dataset.moreg)); return; }
   if (t.dataset.moback) { $('modal').hidden = true; if (moFromGv) gvOpen(); else mo$(() => { qmTab = 'voyage'; qtOpenPage(); }); }
 }, true);
@@ -48906,6 +48906,69 @@ gvHTML = (orig => function () {
 .mo-rg{display:flex;align-items:center;gap:10px;background:#f1eefe;border-radius:14px;padding:8px;border:2px solid #c9c2f0}.mo-gart.sm{width:64px;height:64px}.mo-rg>div{display:flex;flex-direction:column;gap:1px}.mo-rg b{font:800 15px var(--display)}.mo-rg small{font-size:12px;color:var(--ink2);font-weight:700}.mo-gs{font:800 12.5px var(--display)}
 .mo-sps{display:flex;flex-direction:column;gap:4px}.mo-sp{display:grid;grid-template-columns:42px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;background:#fffaf0;border-radius:12px;padding:4px 8px;border:2px solid #eadfca}
 .mo-sp i{grid-row:1/3;width:40px;height:40px;display:flex;align-items:center;justify-content:center}.mo-sp i svg{width:34px;height:34px}.mo-sp b{font:800 13px var(--display)}.mo-sp small{font-size:11.5px;color:var(--ink2)}
+`; document.head.appendChild(st); })();
+
+// ---------- v268 · corrections du grand voyage ----------
+// Le joueur : « des branches que pour Val de Loire » ; « est-ce pertinent de voir les spécialités ? il faudrait exposer
+// ce pour quoi on explore » ; « quand je choisis un familier à comparer, je remonte en haut » ; « l'onglet Le voyage
+// est transparent, le texte blanc ne se voit pas » ; « Explorer le monde entier : trop grand, juste un titre ».
+moTreeHTML = function (cur, open) {
+  const isOpen = id => mo$(() => rcIsOpen(id), false);
+  const L1 = moAdj(cur).filter(id => !isOpen(id)).slice(0, 4), taken = new Set([cur, ...L1]), kids = L1.map(() => []);
+  // au plus 2 régions d'après par branche, tour à tour, pour que chaque branche ait sa suite
+  for (let round = 0; round < 2; round++) L1.forEach((p, i) => { const nx = moAdj(p).find(id => !taken.has(id) && !isOpen(id)); if (nx && taken.size < 1 + L1.length + 6) { kids[i].push(nx); taken.add(nx); } });
+  const L2 = []; kids.forEach((K, i) => K.forEach(id => L2.push([id, i])));
+  const x = (i, n) => ((i + 0.5) / n * 100);
+  const lines = L1.map((id, i) => `<line x1="50" y1="12" x2="${x(i, L1.length)}" y2="50" />`).join('') + L2.map(([id, p], i) => `<line class="l2" x1="${x(p, L1.length)}" y1="50" x2="${x(i, L2.length)}" y2="88" />`).join('');
+  const node = (id, cls, left, top) => `<button class="mo-tn ${cls}" style="left:${left}%;top:${top}%" data-moreg="${id}"><span>${moIco(id)}</span><b>${esc(moNm(id))}</b></button>`;
+  return `<div class="mo-tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+   ${node(cur, 'root', 50, 12)}${L1.map((id, i) => node(id, open ? 'l1 op' : 'l1', x(i, L1.length), 50)).join('')}${L2.map(([id], i) => node(id, 'l2', x(i, L2.length), 88)).join('')}</div>
+   <p class="mo-tip">Touchez une région pour voir ce qu’elle vous apporte.</p>`;
+};
+// la fiche d'une région : d'abord « pourquoi y aller », les spécialités en petit
+moRegHTML = (orig => function (id) {
+  const h = orig.apply(this, arguments);
+  return mo$(() => {
+    const T = document.createElement('div'); T.innerHTML = h;
+    const fam = HAB_SP.filter(x => x.reg === id), t = moTy(id), G = moGuard(id), nxt = moAdj(id).filter(x => !mo$(() => rcIsOpen(x), false) && x !== mo$(() => gvInfo().cur, '')).slice(0, 3);
+    const why = `<h3>✨ Pourquoi y aller</h3><ul class="mo-why">
+      <li><b>🐾 ${fam.length ? `${fam.length} familiers à apprivoiser` : `de nouveaux familiers`}</b><small>surtout ${TY[t].ico} ${TY[t].nm}${fam.some(x => x.rare) ? ', dont des rares ★' : ''}</small></li>
+      <li><b>🏅 Le badge ${moIco(id)} ${esc(moNm(id))}</b><small>en battant ${esc(G.nm)} (niv. ${G.lv})</small></li>
+      <li><b>📒 20 tampons du carnet</b><small>des pièces 🪙, des pierres d’étoile 💎, des habits rares et un habit légendaire</small></li>
+      ${nxt.length ? `<li><b>🌍 La route vers ${nxt.map(x => esc(moNm(x))).join(', ')}</b><small>ses passages mènent plus loin</small></li>` : ''}</ul>`;
+    const mood = T.querySelector('.mo-mood'); if (mood) mood.insertAdjacentHTML('afterend', why);
+    // spécialités : une simple rangée d'images
+    const sps = T.querySelector('.mo-sps'); if (sps) { const ic = [...sps.querySelectorAll('.mo-sp')].map(s => `<i title="${esc(s.querySelector('b').textContent)}">${s.querySelector('i').innerHTML}</i>`).join(''); sps.outerHTML = `<div class="mo-ri"><div>${ic}</div></div>`; const h3 = T.querySelector('.mo-reg h3:last-of-type'); if (h3) h3.innerHTML = '🎁 Spécialités locales <small>à rapporter pour le carnet</small>'; }
+    return T.innerHTML;
+  }, h);
+})(moRegHTML);
+// le titre : un simple titre avec une ligne de progression
+gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return mo$(() => {
+    const T = document.createElement('div'); T.innerHTML = h; const g = T.querySelector('.mo-goal');
+    if (g) { const I = gvInfo(), n = moRegs().length; g.outerHTML = `<div class="mo-title"><h2>🌍 Explorer le monde</h2><span>${I.open.filter(id => RG[id]).length}/${n} régions · ${obBadgeN()}/${n} badges 🏅</span></div>`; }
+    return T.innerHTML;
+  }, h);
+})(gvHTML);
+// changer le familier comparé : on met à jour la carte du gardien sur place (sans remonter en haut)
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-mocmp]'); if (!t) return; ev.stopImmediatePropagation(); ev.preventDefault();
+  moCmpK = t.dataset.mocmp;
+  mo$(() => {
+    const I = gvInfo(), old = document.querySelector('.mo-gd2'); if (!old) return;
+    const T = document.createElement('div'); T.innerHTML = gvHTML(); const nw = T.querySelector('.mo-gd2'); if (nw) old.replaceWith(nw);
+  });
+}, true);
+(() => { const st = document.createElement('style'); st.textContent = `
+.qm-t.qm-voyage{--c:#5a4fc4}.qm-pitch.qm-voyage{--c:#5a4fc4;--cb:#efedfc}
+.qm-tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.mo-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:2px 2px 4px;border-bottom:2px dashed #d8c9ab}
+.mo-title h2{margin:0;font:800 19px var(--display)}.mo-title span{font:800 12px var(--display);color:var(--ink2)}
+.gv-in.mo .mo-title h2{color:#fff}.gv-in.mo .mo-title span{color:#ffe08a}.mo-in .gv-in.mo .mo-title h2{color:var(--ink)}.mo-in .gv-in.mo .mo-title span{color:var(--ink2)}
+.mo-why{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;text-align:left}.mo-why li{background:#fff6dc;border-radius:12px;padding:6px 10px;display:flex;flex-direction:column}
+.mo-why b{font:800 13.5px var(--display)}.mo-why small{font-size:12px;color:var(--ink2)}
+.mo-reg .mo-ri>div{justify-content:center;flex-wrap:wrap}
 `; document.head.appendChild(st); })();
 
 })();
