@@ -123,3 +123,53 @@ if (typeof mkRowBuy === 'function') mkRowBuy = (orig => function (l) {
   return rcx$(() => (l && l.data && l.data.cat === 'v') ? h.replace(/(<b class="mk-t">[\s\S]*?<\/b>)/, `$1<span class="mk-cst">${clothTxt(l.data)}</span>`) : h, h);
 })(mkRowBuy);
 (() => { const st = document.createElement('style'); st.textContent = `.mk-cst{display:block;font:800 12px var(--display);color:#2b8a4a}`; document.head.appendChild(st); })();
+
+// ---------- v272 · l'atelier d'équipement trié (De base / Régionaux, et par partie du corps) ----------
+// Le joueur : « je scrolle trop, il faut catégoriser les habits dans la couture ».
+let rcTab = 'reg', rcSlot = 'all';
+const RC_SLOTS = [['all', 'Tout'], ['tete', '🧢 Tête'], ['cou', '🧣 Cou'], ['haut', '👕 Haut'], ['dos', '🎒 Dos'], ['bas', '👖 Bas'], ['mains', '🧤 Mains'], ['pieds', '🥾 Pieds']];
+hmStationHTML = (orig => function (R) {
+  const h = orig.apply(this, arguments);
+  if (!R || R.id !== 'couture') return h;
+  return rcx$(() => {
+    const T = document.createElement('div'); T.innerHTML = h;
+    const bar = T.querySelector('.rc-bar'), hh = [...T.querySelectorAll('h3.hm-h')].find(x => /Habits de base/.test(x.textContent)), base = hh && hh.nextElementSibling;
+    // filtre par partie du corps
+    T.querySelectorAll('.atl-r').forEach(row => { const r = RECIPES.find(x => x.out[0] === (row.querySelector('b') || {}).textContent); if (r && rcSlot !== 'all' && r.out[2] !== rcSlot) row.remove(); });
+    if (rcTab === 'reg') { if (hh) hh.remove(); if (base) base.remove(); } else if (bar) bar.remove();
+    const tabs = `<div class="rc-tabs"><button class="${rcTab === 'reg' ? 'on' : ''}" data-rctab="reg">🗺️ Habits des régions</button><button class="${rcTab === 'base' ? 'on' : ''}" data-rctab="base">🧵 Habits de base</button></div>
+      <div class="rc-slots">${RC_SLOTS.map(([id, nm]) => `<button class="${rcSlot === id ? 'on' : ''}" data-rcslot="${id}">${nm}</button>`).join('')}</div>`;
+    const anchor = T.querySelector('.rc-bar') || T.querySelector('h3.hm-h:not(:first-of-type)') || [...T.querySelectorAll('.atl-g')].pop();
+    if (anchor) anchor.insertAdjacentHTML('beforebegin', tabs);
+    T.querySelectorAll('.atl-g').forEach(g => { if (!g.querySelector('.atl-r') && g.closest('.rc-bar, .atl') && !g.classList.contains('atl-q')) g.insertAdjacentHTML('beforeend', '<p class="hm-none">Rien pour cette partie du corps ici.</p>'); });
+    return T.innerHTML;
+  }, h);
+})(hmStationHTML);
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-rctab],[data-rcslot]'); if (!b) return; ev.stopPropagation(); if (b.dataset.rctab) rcTab = b.dataset.rctab; else rcSlot = b.dataset.rcslot; rcx$(() => renderPanel()); }, true);
+
+// ---------- v272 · plus d'artisan à affecter : un habitant atypique tient chaque pièce ----------
+// Le joueur : « on enlève le fait de devoir choisir un familier qui reste pour faire quelque chose (plantation, cuisine,
+// herboristerie, équipement, éclore…), ça sert à rien ; on met plutôt un familier du jeu avec un physique atypique du lieu ».
+const RC_KEEP = {
+  jardin: ['radis', 'Radis la taupe jardinière', 'Elle bêche, arrose et chantonne aux radis.'],
+  cuisine: ['quenelle', 'Quenelle le porcelet cuisinier', 'Toque de travers, il goûte tout deux fois.'],
+  herbo: ['elixir', 'Élixir le chat-luciole', 'Il brille doucement au-dessus des bocaux d’herbes.'],
+  couture: ['pouzzolane', 'Pouzzolane le dragonnet de lave', 'Il coud à l’aiguille et forge au souffle : fil et enclume, c’est lui.'],
+  forge: ['pouzzolane', 'Pouzzolane le dragonnet de lave', 'Il coud à l’aiguille et forge au souffle.'],
+  nurserie: ['brume', 'Brume le bébé cygne', 'Elle couve les œufs avec une patience d’ange.'],
+  observ: ['grimoire', 'Grimoire la petite chouette savante', 'Elle compte les étoiles et ne se trompe jamais.'],
+};
+rcx$(() => HM_ROOMS.forEach(R => { if (R.j) { R.j0 = R.j; R.j = null; } }));
+rcx$(() => { const F = fwState(); if (F && F.job) Object.keys(F.job).forEach(k => { F.job[k] = 'repos'; }); });
+hmWorkHTML = function (R) {
+  const K = R && RC_KEEP[R.id]; if (!K) return '';
+  return `<div class="rc-keep"><span>${rcx$(() => habArt(K[0], 'content'), '')}</span><div><small>Tient la pièce</small><b>${esc(K[1])}</b><em>${esc(K[2])}</em></div></div>`;
+};
+(() => { const st = document.createElement('style'); st.textContent = `
+.rc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 6px}.rc-tabs button{border:2.5px solid var(--ink,#4a3528);border-radius:14px;background:#fff;padding:7px 4px;font:800 13px var(--display);cursor:pointer}.rc-tabs button.on{background:#4a3528;color:#fff}
+.rc-slots{display:flex;gap:5px;overflow-x:auto;padding-bottom:4px;margin-bottom:4px;scrollbar-width:none}.rc-slots button{flex:none;border:2px solid #d8c9ab;background:#fffaf0;border-radius:999px;padding:4px 10px;font:800 12px var(--display);cursor:pointer}.rc-slots button.on{background:#f2b32e;border-color:#c98a1a}
+.rc-keep{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 10px;border-radius:16px;background:#fff6dc;border:2.5px solid #e6c97a}
+.rc-keep>span{width:72px;height:72px;flex:none}.rc-keep>span svg{width:100%;height:100%}.rc-keep>div{display:flex;flex-direction:column}.rc-keep small{font:800 11px var(--display);color:#9a6a00;text-transform:uppercase;letter-spacing:.05em}.rc-keep b{font:800 15px var(--display)}.rc-keep em{font-style:normal;font-size:12.5px;color:var(--ink2)}
+`; document.head.appendChild(st); })();
+// l'habitant s'affiche en haut de chaque pièce qui fabrique
+hmStationHTML = (orig => function (R) { const h = orig.apply(this, arguments); return R && RC_KEEP[R.id] && !/rc-keep/.test(h) ? hmWorkHTML(R) + h : h; })(hmStationHTML);
