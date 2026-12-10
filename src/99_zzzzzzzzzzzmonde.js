@@ -168,3 +168,59 @@ if (typeof zrHTML === 'function') zrHTML = (orig => function (rid) {
   }, h);
 })(zrHTML);
 (() => { const st = document.createElement('style'); st.textContent = `.mo-zrw{display:block;font-style:normal;font:800 11px var(--display);color:#9a6a00;margin-top:2px}.mo-zrw.got{color:#2b8a4a}`; document.head.appendChild(st); })();
+
+// ---------- v266 · le gardien en entier (dessin, PV, stats) face à votre meilleur familier ; des routes qui donnent envie ----------
+// Le joueur : « afficher le gardien avec ses PV, stats, pour voir quand on serait prêt à le battre ; ça sert à rien
+// d'afficher Provence, Suisse si on ne sait pas ce que ça donne : il faut attirer l'œil, que le joueur se dise : on va
+// là-bas parce qu'il y a ça ».
+function moGdStats(G) { const b = cbBase(G.lv, G.ty); return { pv: 40 + 8 * G.lv, att: Math.round(b.att * 1.15), def: Math.round(b.def * 1.15), vit: Math.round(b.vit * 1.1) }; }
+function moBestK() { const T = mo$(() => teamIds(), []).filter(k => CHARS[k]); return T.sort((a, b) => { const A = cbStats(a), B = cbStats(b); return (B.att + B.def + B.vit + B.pvMax / 3) - (A.att + A.def + A.vit + A.pvMax / 3); })[0]; }
+function moGuardHTML(cur) {
+  const G = moGuard(cur), g = moGdStats(G), k = moBestK(), me = k ? cbStats(k) : null, beat = moBeat(cur), n = mo$(() => zrCount(cur), 0);
+  if (beat) return `<div class="mo-gd won"><span class="mo-gi">${moIco(cur)}</span><div><b>Badge ${esc(moNm(cur))} gagné !</b><small>Les passages de la région sont ouverts.</small></div></div>`;
+  const pow = o => o.att + o.def + o.vit + o.pv / 3, ratio = me ? pow({ att: me.att, def: me.def, vit: me.vit, pv: me.pvMax }) / pow(g) : 0;
+  const verdict = !me ? '' : ratio >= 1.05 ? ['ok', '💪 Vous êtes prêt !'] : ratio >= 0.85 ? ['mid', '⚖️ Combat serré : un habit ou deux niveaux de plus aideraient'] : ['ko', '😰 Trop fort pour l’instant : montez de niveau, équipez-vous'];
+  const row = (ic, nm, a, b) => `<tr><td>${ic} ${nm}</td><td class="${me && b >= a ? 'up' : 'dn'}">${b == null ? '—' : b}</td><td><b>${a}</b></td></tr>`;
+  return `<div class="mo-gd2"><div class="mo-gdh"><span class="mo-gart">${mo$(() => habArt(G.sp, 'content'), '👑')}</span><div><small>👑 Gardien de ${esc(moNm(cur))}</small><b>${esc(G.nm)}</b><span class="mo-tyb">${TY[G.ty].ico} ${TY[G.ty].nm} · niveau ${G.lv}</span><small>Battu, il donne le badge ${moIco(cur)}</small></div></div>
+  <table class="mo-vs"><thead><tr><th></th><th>${me ? esc(CHARS[k].name) : 'Vous'}<small>niv. ${me ? me.lv : '—'}</small></th><th>Gardien</th></tr></thead><tbody>
+  ${row('❤️', 'PV', g.pv, me && me.pvMax)}${row('⚔️', 'Attaque', g.att, me && me.att)}${row('🛡️', 'Défense', g.def, me && me.def)}${row('💨', 'Vitesse', g.vit, me && me.vit)}</tbody></table>
+  ${verdict ? `<p class="mo-vd ${verdict[0]}">${verdict[1]}</p>` : ''}
+  ${n >= ZR_NEED ? `<button class="btn green mo-go" data-gd="rg:${cur}">⚔️ Affronter</button>` : `<p class="mo-need">📒 Il vous recevra à ${ZR_NEED} tampons : encore ${ZR_NEED - n}.</p>`}</div>`;
+}
+function moRouteHTML(id, open) {
+  const R = RG[id] || {}, t = moTy(id), res = (R.res || []).slice(0, 4);
+  const items = res.map(x => mo$(() => `<i title="${esc(x.name)}">${itemIcon({ name: x.name, cat: x.cat, sub: x.sub, rarity: x.rar, color: x.color })}</i>`, '')).join('');
+  const fam = HAB_SP.filter(h => h.reg === id), famTxt = fam.length ? `${fam.length} familiers à apprivoiser` : `des familiers ${TY[t].ico} ${TY[t].nm}`;
+  return `<div class="mo-r2"><div class="mo-rh"><span>${moIco(id)}</span><div><b>${esc(moNm(id))}</b><small>${esc((R.mood || '').split(/[.,]/)[0])}</small></div><em class="${open ? 'op' : ''}">${open ? 'ouverte' : '🔒 après le gardien'}</em></div>
+  <div class="mo-rl"><span>🐾 ${famTxt}</span><span>🏅 badge ${moIco(id)}</span></div>
+  ${items ? `<div class="mo-ri"><small>Spécialités à rapporter</small><div>${items}</div></div>` : ''}</div>`;
+}
+gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return mo$(() => {
+    const T = document.createElement('div'); T.innerHTML = h; const I = gvInfo(), cur = I.cur, beat = moBeat(cur);
+    const gd = T.querySelector('.mo-gd'); if (gd) gd.outerHTML = moGuardHTML(cur);
+    const nx = T.querySelector('.mo-next'); if (nx) {
+      const ids = I.nexts.length ? I.nexts : mo$(() => rcNearest(RG[cur]).map(R => R.id).filter(id => !rcIsOpen(id)).slice(0, 3), []);
+      const more = Math.max(0, moRegs().length - I.open.length - ids.length);
+      nx.outerHTML = `<div class="mo-next2">${ids.map(id => moRouteHTML(id, beat)).join('')}<p class="mo-more">🌍 et ${more} autres régions plus loin, chacune avec son gardien et son badge.</p></div>`;
+    }
+    return T.innerHTML;
+  }, h);
+})(gvHTML);
+(() => { const st = document.createElement('style'); st.textContent = `
+.mo-gd2{border-radius:18px;padding:10px 12px;border:3px solid #534ab7;background:#f1eefe;box-shadow:0 3px 0 var(--ink,#4a3528);display:flex;flex-direction:column;gap:8px}
+.mo-gdh{display:flex;align-items:center;gap:10px}.mo-gart{width:86px;height:86px;flex:none;border-radius:18px;background:radial-gradient(circle at 50% 40%,#fff6cf,#e7ddff);border:2.5px solid #534ab7;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mo-gart svg{width:100%;height:100%}.mo-gdh>div{display:flex;flex-direction:column;gap:1px}.mo-gdh small{font-size:11.5px;color:#534ab7;font-weight:700}.mo-gdh b{font:800 19px var(--display)}
+.mo-tyb{align-self:flex-start;font:800 12px var(--display);background:#fff;border-radius:999px;padding:2px 8px;border:1.5px solid #c9c2f0}
+.mo-vs{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:12px;overflow:hidden}.mo-vs th{font:800 12px var(--display);padding:5px 6px;background:#e7e2fb;text-align:center}.mo-vs th small{display:block;font:600 10.5px var(--body,inherit);color:var(--ink2)}
+.mo-vs td{padding:4px 8px;border-top:1px solid #eee8fb;text-align:center}.mo-vs td:first-child{text-align:left;font-weight:700}.mo-vs td.up{color:#2b8a4a;font-weight:800}.mo-vs td.dn{color:#c0392b;font-weight:800}.mo-vs td b{font:800 13px var(--display)}
+.mo-vd{margin:0;font:800 13px var(--display);border-radius:12px;padding:6px 10px}.mo-vd.ok{background:#dff3e4;color:#2b7a44}.mo-vd.mid{background:#fff1c9;color:#8a6300}.mo-vd.ko{background:#fde3e1;color:#a8323a}
+.mo-need{margin:0;font:800 12.5px var(--display);color:#534ab7;text-align:center}.mo-go{align-self:stretch}
+.mo-next2{display:flex;flex-direction:column;gap:8px}.mo-r2{border-radius:18px;padding:10px 12px;background:#fffaf0;border:2.5px solid #e0cfa8;display:flex;flex-direction:column;gap:6px}
+.mo-rh{display:flex;align-items:center;gap:8px}.mo-rh>span{font-size:30px}.mo-rh>div{flex:1;display:flex;flex-direction:column;min-width:0}.mo-rh b{font:800 16px var(--display)}.mo-rh small{font-size:12px;color:var(--ink2);line-height:1.25}
+.mo-rh em{font-style:normal;font:800 11px var(--display);color:#6a5fd0;white-space:nowrap}.mo-rh em.op{color:#2b8a4a}
+.mo-rl{display:flex;gap:6px;flex-wrap:wrap}.mo-rl span{font:800 11.5px var(--display);background:#f3ead7;border-radius:999px;padding:3px 9px}
+.mo-ri small{font:800 11px var(--display);color:var(--ink2)}.mo-ri>div{display:flex;gap:5px;margin-top:3px}.mo-ri i{width:40px;height:40px;border-radius:10px;background:#fff;border:2px solid #e8dcc2;display:flex;align-items:center;justify-content:center;font-style:normal}.mo-ri i svg{width:32px;height:32px}
+.mo-more{margin:0;text-align:center;font:800 12.5px var(--display);color:var(--ink2)}
+`; document.head.appendChild(st); })();
