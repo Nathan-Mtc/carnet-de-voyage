@@ -90,15 +90,14 @@ if (typeof tvReq === 'function') tvReq = (orig => function (E, k) {
     GD_REG[key] = () => gdOf(key, GD_TERTY[E[2]] || 'ville', lv, nm || (E[3] || ''), { msg: 'La frontière est ouverte : touchez le passage pour partir.', btn: 'Super !', after: () => gdx$(() => psOpen(psKey(E))) });
     const n = gdx$(() => zrCount(from), 0), okT = n >= ZR_NEED, ok = gdBeat(key) || st > 0, G = GD_REG[key]();
     const html = `<ul class="ps-req">
-<li class="${R.okK ? 'ok' : ''}">🗺️ Bien connaître ${esc(RG[from].short || RG[from].name)}</li>
 <li class="${okT ? 'ok' : ''}">📒 ${ZR_NEED} tampons du carnet · vous en avez ${n}${okT ? '' : ` <button class="zr-gdgo" data-zropen="${from}">Voir le carnet</button>`}</li>
 ${gdLine(G, ok)}</ul>`;
-    return Object.assign({}, R, { okG: true, okL: true, okP: true, ok: R.okK && okT && ok, html });
+    return Object.assign({}, R, { okG: true, okL: true, okP: true, ok: okT && ok, html });
   }, R);
 })(tvReq);
 // plus de provisions à manger pendant la traversée
 if (typeof tvEat === 'function') tvEat = () => true;
-gdx$(() => { const C = AK_CH.find(c => c.nm === 'La première frontière'); if (C) C.steps[0].sub = 'Bien connaître la région, puis battre le familier qui garde la frontière : ensuite 3 étapes. Touchez l’icône du passage sur la carte.'; });
+gdx$(() => { const C = AK_CH.find(c => c.nm === 'La première frontière'); if (C) C.steps[0].sub = '14 tampons dans le carnet de la région, puis battre le familier qui garde la frontière : ensuite 3 étapes. Touchez l’icône du passage sur la carte.'; });
 
 (() => { const st = document.createElement('style'); st.textContent = `
 .gd-go{margin-left:6px;padding:3px 10px;border-radius:10px;border:2px solid var(--ink,#4a3528);background:#e3f5e4;font:800 12px var(--display);cursor:pointer}

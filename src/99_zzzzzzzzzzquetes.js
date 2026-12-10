@@ -31,7 +31,19 @@ if (typeof qtPageHTML === 'function') qtPageHTML = (orig => function () {
   const h = orig.apply(this, arguments);
   return qz$(() => { const T = document.createElement('div'); T.innerHTML = h; T.querySelectorAll('.cs-adv').forEach(e => e.remove()); return T.innerHTML; }, h);
 })(qtPageHTML);
+// v262 · « Découvrir Rhône-Alpes, ça sert à quoi ? c'est nul comme buff » : la connaissance d'une région ne donne plus de
+// « Trajets −15 % » (les régions voisines s'ouvrent toujours en explorant, sans rien afficher) ; la frontière demande
+// seulement les tampons et le gardien. Dans le grand voyage, « Maintenant » montre le prochain objectif (plus de chapitre).
+qz$(() => SCT_LV.forEach(L => { L.red = 0; if (L.fx) L.fx = L.fx.replace(/Trajets −\d+ %( · )?/g, '').trim() || 'Vous connaissez bien la région.'; }));
+if (typeof gvHTML === 'function') gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return qz$(() => { const T = document.createElement('div'); T.innerHTML = h; const a = T.querySelector('.gv-act'); if (a) a.innerHTML = `<span class="gv-k">Maintenant</span>${obCardHTML()}`; return T.innerHTML; }, h);
+})(gvHTML);
+
 (() => { const st = document.createElement('style'); st.textContent = `
-.qz-route{cursor:pointer;margin-top:-6px!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
+.gv-qbtn{margin-bottom:0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;border-bottom-width:0!important;box-shadow:none!important}
+.qz-route{cursor:pointer;margin:0 0 12px!important;border:3px solid var(--ink,#4a3528);border-top:0;border-radius:0 0 18px 18px!important;box-shadow:0 3px 0 var(--ink,#4a3528)!important;padding-top:14px!important}
+.qz-route::before{content:'Tout le voyage ›';position:absolute;right:10px;top:4px;font:800 11px var(--display);color:#6a5fd0}
+.gv-act .ob-card{margin:6px 0 0}
 .qz-pages{margin-top:14px;text-align:center;font-size:12.5px;opacity:.85}
 `; document.head.appendChild(st); })();

@@ -48354,15 +48354,14 @@ if (typeof tvReq === 'function') tvReq = (orig => function (E, k) {
     GD_REG[key] = () => gdOf(key, GD_TERTY[E[2]] || 'ville', lv, nm || (E[3] || ''), { msg: 'La frontière est ouverte : touchez le passage pour partir.', btn: 'Super !', after: () => gdx$(() => psOpen(psKey(E))) });
     const n = gdx$(() => zrCount(from), 0), okT = n >= ZR_NEED, ok = gdBeat(key) || st > 0, G = GD_REG[key]();
     const html = `<ul class="ps-req">
-<li class="${R.okK ? 'ok' : ''}">🗺️ Bien connaître ${esc(RG[from].short || RG[from].name)}</li>
 <li class="${okT ? 'ok' : ''}">📒 ${ZR_NEED} tampons du carnet · vous en avez ${n}${okT ? '' : ` <button class="zr-gdgo" data-zropen="${from}">Voir le carnet</button>`}</li>
 ${gdLine(G, ok)}</ul>`;
-    return Object.assign({}, R, { okG: true, okL: true, okP: true, ok: R.okK && okT && ok, html });
+    return Object.assign({}, R, { okG: true, okL: true, okP: true, ok: okT && ok, html });
   }, R);
 })(tvReq);
 // plus de provisions à manger pendant la traversée
 if (typeof tvEat === 'function') tvEat = () => true;
-gdx$(() => { const C = AK_CH.find(c => c.nm === 'La première frontière'); if (C) C.steps[0].sub = 'Bien connaître la région, puis battre le familier qui garde la frontière : ensuite 3 étapes. Touchez l’icône du passage sur la carte.'; });
+gdx$(() => { const C = AK_CH.find(c => c.nm === 'La première frontière'); if (C) C.steps[0].sub = '14 tampons dans le carnet de la région, puis battre le familier qui garde la frontière : ensuite 3 étapes. Touchez l’icône du passage sur la carte.'; });
 
 (() => { const st = document.createElement('style'); st.textContent = `
 .gd-go{margin-left:6px;padding:3px 10px;border-radius:10px;border:2px solid var(--ink,#4a3528);background:#e3f5e4;font:800 12px var(--display);cursor:pointer}
@@ -48597,8 +48596,20 @@ if (typeof qtPageHTML === 'function') qtPageHTML = (orig => function () {
   const h = orig.apply(this, arguments);
   return qz$(() => { const T = document.createElement('div'); T.innerHTML = h; T.querySelectorAll('.cs-adv').forEach(e => e.remove()); return T.innerHTML; }, h);
 })(qtPageHTML);
+// v262 · « Découvrir Rhône-Alpes, ça sert à quoi ? c'est nul comme buff » : la connaissance d'une région ne donne plus de
+// « Trajets −15 % » (les régions voisines s'ouvrent toujours en explorant, sans rien afficher) ; la frontière demande
+// seulement les tampons et le gardien. Dans le grand voyage, « Maintenant » montre le prochain objectif (plus de chapitre).
+qz$(() => SCT_LV.forEach(L => { L.red = 0; if (L.fx) L.fx = L.fx.replace(/Trajets −\d+ %( · )?/g, '').trim() || 'Vous connaissez bien la région.'; }));
+if (typeof gvHTML === 'function') gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return qz$(() => { const T = document.createElement('div'); T.innerHTML = h; const a = T.querySelector('.gv-act'); if (a) a.innerHTML = `<span class="gv-k">Maintenant</span>${obCardHTML()}`; return T.innerHTML; }, h);
+})(gvHTML);
+
 (() => { const st = document.createElement('style'); st.textContent = `
-.qz-route{cursor:pointer;margin-top:-6px!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
+.gv-qbtn{margin-bottom:0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;border-bottom-width:0!important;box-shadow:none!important}
+.qz-route{cursor:pointer;margin:0 0 12px!important;border:3px solid var(--ink,#4a3528);border-top:0;border-radius:0 0 18px 18px!important;box-shadow:0 3px 0 var(--ink,#4a3528)!important;padding-top:14px!important}
+.qz-route::before{content:'Tout le voyage ›';position:absolute;right:10px;top:4px;font:800 11px var(--display);color:#6a5fd0}
+.gv-act .ob-card{margin:6px 0 0}
 .qz-pages{margin-top:14px;text-align:center;font-size:12.5px;opacity:.85}
 `; document.head.appendChild(st); })();
 
