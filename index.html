@@ -48713,5 +48713,28 @@ gvHTML = function () {
 .mo-dn{display:flex;align-items:center;gap:8px;padding:4px 0}.mo-dn b{flex:1;font:800 13px var(--display)}.mo-dn small{font-size:12px;color:var(--ink2)}
 `; document.head.appendChild(st); })();
 
+// ---------- v264 · Quêtes : 3 onglets — 🌍 Le grand voyage (en grand) · 📒 Objectif · ☀️ Du jour ----------
+// Le joueur : « je suis obligé de cliquer sur le grand voyage pour qu'il s'affiche ; crée une case pour le prochain
+// objectif et laisse le grand voyage en grand ».
+mo$(() => {
+  const hist0 = QM_HTML.hist;
+  QM_HTML.voyage = () => mo$(() => { const T = document.createElement('div'); T.innerHTML = gvHTML(); T.querySelectorAll('.gv-x').forEach(e => e.remove()); return `<div class="mo-in">${T.innerHTML}</div>`; }, '');
+  QM_HTML.hist = () => mo$(() => { const T = document.createElement('div'); T.innerHTML = hist0(); T.querySelectorAll('.gv-qbtn, .qz-route, .rt-map').forEach(e => e.remove()); return T.innerHTML; }, '');
+  const NEW = [
+    { id: 'voyage', ico: '🌍', nm: 'Le voyage', pitch: 'Explorer le monde entier, région par région.', rw: '' },
+    { id: 'hist', ico: '📒', nm: 'Objectif', pitch: 'Ce qu’il faut faire ensuite.', rw: '' },
+    { id: 'jour', ico: '☀️', nm: 'Du jour', pitch: 'Trois petites quêtes chaque jour.', rw: '' },
+  ];
+  QM_MODES.splice(0, QM_MODES.length, ...NEW);
+  Object.keys(QM_BY).forEach(k => { delete QM_BY[k]; }); NEW.forEach(M => { QM_BY[M.id] = M; });
+  qmTab = 'voyage';
+});
+if (typeof qmShow === 'function') qmShow = (orig => function (id) { return orig.call(this, QM_BY[id] ? id : 'voyage'); })(qmShow);
+// un objectif à récupérer : le point vert va sur l'onglet Objectif
+(() => { const st = document.createElement('style'); st.textContent = `
+.mo-in .gv-in.mo{padding:0;background:none}.mo-in .mo-k{color:var(--ink2);text-shadow:none}
+.mo-in .mo-goal h2{font-size:19px}
+`; document.head.appendChild(st); })();
+
 })();
 </script>
