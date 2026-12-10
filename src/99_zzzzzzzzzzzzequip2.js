@@ -137,8 +137,7 @@ hmStationHTML = (orig => function (R) {
     // filtre par partie du corps
     T.querySelectorAll('.atl-r').forEach(row => { const r = RECIPES.find(x => x.out[0] === (row.querySelector('b') || {}).textContent); if (r && rcSlot !== 'all' && r.out[2] !== rcSlot) row.remove(); });
     if (rcTab === 'reg') { if (hh) hh.remove(); if (base) base.remove(); } else if (bar) bar.remove();
-    const tabs = `<div class="rc-tabs"><button class="${rcTab === 'reg' ? 'on' : ''}" data-rctab="reg">🗺️ Habits des régions</button><button class="${rcTab === 'base' ? 'on' : ''}" data-rctab="base">🧵 Habits de base</button></div>
-      <div class="rc-slots">${RC_SLOTS.map(([id, nm]) => `<button class="${rcSlot === id ? 'on' : ''}" data-rcslot="${id}">${nm}</button>`).join('')}</div>`;
+    const tabs = `<div class="rc-slots">${RC_SLOTS.map(([id, nm]) => `<button class="${rcSlot === id ? 'on' : ''}" data-rcslot="${id}">${nm}</button>`).join('')}</div>`;
     const anchor = T.querySelector('.rc-bar') || T.querySelector('h3.hm-h:not(:first-of-type)') || [...T.querySelectorAll('.atl-g')].pop();
     if (anchor) anchor.insertAdjacentHTML('beforebegin', tabs);
     T.querySelectorAll('.atl-g').forEach(g => { if (!g.querySelector('.atl-r') && g.closest('.rc-bar, .atl') && !g.classList.contains('atl-q')) g.insertAdjacentHTML('beforeend', '<p class="hm-none">Rien pour cette partie du corps ici.</p>'); });
@@ -173,3 +172,12 @@ hmWorkHTML = function (R) {
 `; document.head.appendChild(st); })();
 // l'habitant s'affiche en haut de chaque pièce qui fabrique
 hmStationHTML = (orig => function (R) { const h = orig.apply(this, arguments); return R && RC_KEEP[R.id] && !/rc-keep/.test(h) ? hmWorkHTML(R) + h : h; })(hmStationHTML);
+
+// v273 · « les habits de base, passé quelques frontières, ça ne sert plus à rien » : ils sont retirés. Les matériaux
+// communs (fil, laine, feuilles, plumes, coquillages, cristal) entrent dans les recettes des régions, à la place du fil seul.
+rcx$(() => {
+  for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].kind === 'Vêtement' && !RECIPES[i].rg) RECIPES.splice(i, 1);
+  const M = [['tissu', 'laine', 'feuille'], ['plume', 'coquillage', 'laine'], ['cristal', 'plume', 'coquillage']].map(L => L.filter(k => ING[k]));
+  RECIPES.forEach(r => { if (!r.rg) return; const t = RC_BY[r.out[0]].tier, i = +r.id.split('_').pop(); const m = M[t][i % M[t].length] || 'tissu'; r.ing = r.ing.map(([k, n]) => [k === 'tissu' ? m : k, n]); });
+});
+rcTab = 'reg';
