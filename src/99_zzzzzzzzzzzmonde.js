@@ -224,3 +224,71 @@ gvHTML = (orig => function () {
 .mo-ri small{font:800 11px var(--display);color:var(--ink2)}.mo-ri>div{display:flex;gap:5px;margin-top:3px}.mo-ri i{width:40px;height:40px;border-radius:10px;background:#fff;border:2px solid #e8dcc2;display:flex;align-items:center;justify-content:center;font-style:normal}.mo-ri i svg{width:32px;height:32px}
 .mo-more{margin:0;text-align:center;font:800 12.5px var(--display);color:var(--ink2)}
 `; document.head.appendChild(st); })();
+
+// ---------- v267 · comparer avec SON familier · l'arbre des routes · la fiche d'une région ----------
+// Le joueur : « comparer mon familier actuel avec le gardien » ; « pour choisir ma route, un arbre de choix ; quand on
+// clique, une description avec les spécialités et les familiers et gardiens du lieu ».
+let moCmpK = null;
+moBestK = () => { const T = mo$(() => teamIds(), []).filter(k => CHARS[k]); return (moCmpK && T.includes(moCmpK)) ? moCmpK : (T.includes(S.sel) ? S.sel : T[0]); };
+const moAdj = id => mo$(() => [...new Set(PS_EDGES.filter(E => E[0] === id || E[1] === id).map(E => E[0] === id ? E[1] : E[0]))].filter(x => RG[x] && x !== 'grand_large'), []);
+function moTreeHTML(cur, open) {
+  const isOpen = id => mo$(() => rcIsOpen(id), false);
+  const L1 = moAdj(cur).filter(id => !isOpen(id)).slice(0, 4), L2 = [], par = {};
+  L1.forEach(p => moAdj(p).forEach(id => { if (id !== cur && !isOpen(id) && !L1.includes(id) && !L2.includes(id) && L2.length < 5) { L2.push(id); par[id] = p; } }));
+  const x = (i, n) => ((i + 0.5) / n * 100);
+  const lines = L1.map((id, i) => `<line x1="50" y1="12" x2="${x(i, L1.length)}" y2="50" />`).join('') + L2.map((id, i) => `<line class="l2" x1="${x(L1.indexOf(par[id]), L1.length)}" y1="50" x2="${x(i, L2.length)}" y2="88" />`).join('');
+  const node = (id, cls, left, top) => `<button class="mo-tn ${cls}" style="left:${left}%;top:${top}%" data-moreg="${id}"><span>${moIco(id)}</span><b>${esc(moNm(id))}</b></button>`;
+  return `<div class="mo-tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+   ${node(cur, 'root', 50, 12)}${L1.map((id, i) => node(id, open ? 'l1 op' : 'l1', x(i, L1.length), 50)).join('')}${L2.map((id, i) => node(id, 'l2', x(i, L2.length), 88)).join('')}</div>
+   <p class="mo-tip">Touchez une région pour voir ses familiers, son gardien et ses spécialités.</p>`;
+}
+function moRegHTML(id) {
+  const R = RG[id] || {}, t = moTy(id), G = moGuard(id), g = moGdStats(G), fam = HAB_SP.filter(h => h.reg === id), open = mo$(() => rcIsOpen(id), false), beat = moBeat(id);
+  const famH = fam.length ? `<div class="mo-fams">${fam.slice(0, 12).map(h => { const got = mo$(() => habHas(h.id), false); return `<span class="${got ? 'got' : ''}">${mo$(() => habArt(h.id, 'content'), '')}</span>`; }).join('')}${fam.length > 12 ? `<em>+${fam.length - 12}</em>` : ''}</div><small>${fam.filter(h => mo$(() => habHas(h.id), false)).length} / ${fam.length} apprivoisés · en gris : pas encore rencontrés</small>`
+    : `<p class="small">Des familiers surtout ${TY[t].ico} ${TY[t].nm}, à découvrir sur place.</p>`;
+  const res = (R.res || []).map(x => mo$(() => `<div class="mo-sp"><i>${itemIcon({ name: x.name, cat: x.cat, sub: x.sub, rarity: x.rar, color: x.color })}</i><b>${esc(x.name)}</b><small>${'★'.repeat(x.rar || 0) || 'commune'}${x.cat === 'n' ? ' · se mange (énergie, XP)' : ' · matériau pour fabriquer des habits'}</small></div>`, '')).join('');
+  return `<div class="mo-reg"><div class="mo-regh"><span>${moIco(id)}</span><div><h2>${esc(R.name || moNm(id))}</h2><small>${TY[t].ico} surtout ${TY[t].nm} · ${open ? '✅ ouverte' : '🔒 pas encore ouverte'}</small></div></div>
+  <p class="mo-mood">${esc(R.mood || '')}</p>
+  <h3>🐾 Les familiers</h3>${famH}
+  <h3>👑 Le gardien</h3><div class="mo-rg"><span class="mo-gart sm">${mo$(() => habArt(G.sp, 'content'), '👑')}</span><div><b>${esc(G.nm)}</b><small>${TY[G.ty].ico} niveau ${G.lv} · ${beat ? '🏅 badge gagné' : `badge ${moIco(id)} à gagner`}</small><span class="mo-gs">❤️ ${g.pv} · ⚔️ ${g.att} · 🛡️ ${g.def} · 💨 ${g.vit}</span></div></div>
+  ${res ? `<h3>🎁 Les spécialités <small>à rapporter : elles comptent pour le carnet</small></h3><div class="mo-sps">${res}</div>` : ''}
+  <div class="cp-acts"><button class="btn green" data-moback="1">← Retour au voyage</button></div></div>`;
+}
+let moFromGv = false;
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-moreg],[data-moback],[data-mocmp]'); if (!t) return; ev.stopPropagation(); ev.preventDefault();
+  if (t.dataset.mocmp) { moCmpK = t.dataset.mocmp; if (document.getElementById('gvX')) gvOpen(); else mo$(() => { qmTab = 'voyage'; qtOpenPage(); }); return; }
+  if (t.dataset.moreg) { moFromGv = !!document.getElementById('gvX'); mo$(() => gvClose()); showModal(moRegHTML(t.dataset.moreg)); return; }
+  if (t.dataset.moback) { $('modal').hidden = true; if (moFromGv) gvOpen(); else mo$(() => { qmTab = 'voyage'; qtOpenPage(); }); }
+}, true);
+gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return mo$(() => {
+    const T = document.createElement('div'); T.innerHTML = h; const I = gvInfo(), cur = I.cur;
+    const nx = T.querySelector('.mo-next2'); if (nx) nx.outerHTML = moTreeHTML(cur, moBeat(cur));
+    // choisir le familier à comparer : ses portraits au-dessus du tableau
+    const vs = T.querySelector('.mo-vs'), team = mo$(() => teamIds(), []).filter(k => CHARS[k]), cmp = moBestK();
+    if (vs && team.length > 1) vs.insertAdjacentHTML('beforebegin', `<div class="mo-cmp"><small>Comparer avec :</small>${team.map(k => `<button class="${k === cmp ? 'on' : ''}" data-mocmp="${k}"><img src="${mo$(() => portraitURI(k), '')}" alt=""><span>${esc(CHARS[k].name)}</span></button>`).join('')}</div>`);
+    return T.innerHTML;
+  }, h);
+})(gvHTML);
+(() => { const st = document.createElement('style'); st.textContent = `
+.mo-cmp{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.mo-cmp small{font:800 11.5px var(--display);color:#534ab7}
+.mo-cmp button{display:flex;align-items:center;gap:4px;border:2px solid #c9c2f0;background:#fff;border-radius:999px;padding:2px 8px 2px 2px;cursor:pointer}.mo-cmp button.on{border-color:#534ab7;background:#e7e2fb}
+.mo-cmp img{width:26px;height:26px;border-radius:50%}.mo-cmp span{font:800 11.5px var(--display)}
+.mo-tree{position:relative;height:270px;margin:4px 0;background:radial-gradient(circle at 50% 10%,#fff6dc,#f3ead7 70%);border-radius:18px;border:2.5px solid #e0cfa8}
+.mo-tree svg{position:absolute;inset:0;width:100%;height:100%}.mo-tree line{stroke:#c9a86a;stroke-width:1.6;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}.mo-tree line.l2{stroke:#d8c9ab;opacity:.8}
+.mo-tn{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;cursor:pointer;padding:0;max-width:30%}
+.mo-tn span{width:50px;height:50px;border-radius:50%;background:#fff;border:3px solid var(--ink,#4a3528);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 3px 0 var(--ink,#4a3528)}
+.mo-tn b{font:800 11.5px var(--display);background:#fffaf0;border-radius:8px;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mo-tn.root span{width:58px;height:58px;border-color:#e6a23c;background:#fff6dc;font-size:28px}.mo-tn.l1 span{border-color:#6a5fd0}.mo-tn.l1.op span{border-color:#3f9a55}
+.mo-tn.l2 span{width:40px;height:40px;font-size:19px;opacity:.75;border-style:dashed;box-shadow:none}.mo-tn.l2 b{font-size:10.5px;opacity:.8}
+.mo-tip{margin:0;text-align:center;font:700 12px var(--body,inherit);color:var(--ink2)}
+.mo-reg{display:flex;flex-direction:column;gap:6px}.mo-regh{display:flex;align-items:center;gap:10px}.mo-regh>span{font-size:40px}.mo-regh h2{margin:0}.mo-regh small{font-size:12.5px;color:var(--ink2);font-weight:700}
+.mo-mood{margin:0;font-size:14px;line-height:1.4;background:#fff6dc;border-radius:12px;padding:8px 10px}.mo-reg h3{margin:6px 0 0;font:800 15px var(--display)}.mo-reg h3 small{font:600 11.5px var(--body,inherit);color:var(--ink2)}
+.mo-fams{display:flex;flex-wrap:wrap;gap:4px}.mo-fams span{width:44px;height:44px;border-radius:10px;background:#f6f1e6;border:2px dashed #d8c9ab}.mo-fams span svg{width:100%;height:100%;filter:brightness(0);opacity:.2}
+.mo-fams span.got{background:#fff;border:2px solid #9fd0a6}.mo-fams span.got svg{filter:none;opacity:1}.mo-fams em{font-style:normal;font:800 12px var(--display);align-self:center}
+.mo-rg{display:flex;align-items:center;gap:10px;background:#f1eefe;border-radius:14px;padding:8px;border:2px solid #c9c2f0}.mo-gart.sm{width:64px;height:64px}.mo-rg>div{display:flex;flex-direction:column;gap:1px}.mo-rg b{font:800 15px var(--display)}.mo-rg small{font-size:12px;color:var(--ink2);font-weight:700}.mo-gs{font:800 12.5px var(--display)}
+.mo-sps{display:flex;flex-direction:column;gap:4px}.mo-sp{display:grid;grid-template-columns:42px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;background:#fffaf0;border-radius:12px;padding:4px 8px;border:2px solid #eadfca}
+.mo-sp i{grid-row:1/3;width:40px;height:40px;display:flex;align-items:center;justify-content:center}.mo-sp i svg{width:34px;height:34px}.mo-sp b{font:800 13px var(--display)}.mo-sp small{font-size:11.5px;color:var(--ink2)}
+`; document.head.appendChild(st); })();
