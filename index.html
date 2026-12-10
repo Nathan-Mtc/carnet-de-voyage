@@ -49089,7 +49089,7 @@ rcx$(() => { for (let i = BQ_CAT.length - 1; i >= 0; i--) if (BQ_CAT[i].k === 't
 .rc-use{display:block;font-size:11px;color:var(--ink2);margin-top:2px}
 .rc-go{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 `; document.head.appendChild(st); })();
-window.__rc = { n: () => RECIPES.filter(r => r.rg).length, ex: id => RECIPES.filter(r => r.rg === (id || 'ara')).map(r => r.out[0] + ' ' + clothTxt({ name: r.out[0], cat: 'v' }) + ' ' + r.ing.map(x => x.join('×')).join(',')) };
+window.__rc = { all: () => { REGIONS.forEach(R => { rcSt().open = rcSt().open || {}; rcSt().open[R.id] = 1; gdS()["rg:" + R.id] = 1; }); return "ok"; }, n: () => RECIPES.filter(r => r.rg).length, ex: id => RECIPES.filter(r => r.rg === (id || 'ara')).map(r => r.out[0] + ' ' + clothTxt({ name: r.out[0], cat: 'v' }) + ' ' + r.ing.map(x => x.join('×')).join(',')) };
 // v271 · au Marché mondial, chaque habit à vendre affiche ses stats (on sait ce qu'on achète)
 if (typeof mkRowBuy === 'function') mkRowBuy = (orig => function (l) {
   const h = orig.apply(this, arguments);
@@ -49154,6 +49154,27 @@ rcx$(() => {
   RECIPES.forEach(r => { if (!r.rg) return; const t = RC_BY[r.out[0]].tier, i = +r.id.split('_').pop(); const m = M[t][i % M[t].length] || 'tissu'; r.ing = r.ing.map(([k, n]) => [k === 'tissu' ? m : k, n]); });
 });
 rcTab = 'reg';
+
+// v274 · « si à la fin on a tout exploré, l'affichage va buguer ? » : l'arbre ne montre plus seulement les régions
+// fermées, mais celles dont il manque le badge (fermées d'abord) ; s'il n'y a plus rien autour, les plus proches qui
+// restent ; tout fini : la fête du tour du monde. Les pastilles de région de l'atelier défilent sur une ligne.
+moTreeHTML = (orig => function (cur, open) {
+  const regs = moRegs(), left = regs.filter(R => !moBeat(R.id));
+  if (!left.length) return `<div class="mo-end"><span>🎉</span><b>Tour du monde terminé !</b><small>Les ${regs.length} badges sont à vous. Augustine vous attend, quelque part, avec une tasse de thé et mille histoires à écouter.</small></div>`;
+  const near = moAdj(cur).filter(id => !moBeat(id));
+  if (near.length && moAdj(cur).some(id => !rcx$(() => rcIsOpen(id), false))) return orig.apply(this, arguments);
+  // plus de région fermée autour : on montre les régions sans badge, les plus proches d'abord
+  const a = RG[cur] && RG[cur].anchor ? { lon: RG[cur].anchor[0], lat: RG[cur].anchor[1] } : homeObj();
+  const L = left.map(R => R.id).filter(id => id !== cur).sort((x, y) => kmBetween(a, { lon: RG[x].anchor[0], lat: RG[x].anchor[1] }) - kmBetween(a, { lon: RG[y].anchor[0], lat: RG[y].anchor[1] })).slice(0, 6);
+  return `<p class="mo-tip">Il vous reste ${left.length} badge${left.length > 1 ? 's' : ''} à gagner. Les plus proches :</p><div class="mo-left">${L.map(id => `<button class="mo-tn2" data-moreg="${id}"><span>${moIco(id)}</span><b>${esc(moNm(id))}</b><small>gardien niv. ${moLv(id)}</small></button>`).join('')}</div>`;
+})(moTreeHTML);
+(() => { const st = document.createElement('style'); st.textContent = `
+.mo-end{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#fff6cf,#ffe0ef);border:3px solid #e6b422}
+.mo-end span{font-size:44px}.mo-end b{font:800 20px var(--display)}.mo-end small{font-size:13px;color:var(--ink2);line-height:1.4}
+.mo-left{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.mo-tn2{display:flex;flex-direction:column;align-items:center;gap:1px;border:2.5px solid #e0cfa8;background:#fffaf0;border-radius:14px;padding:6px 3px;cursor:pointer}
+.mo-tn2 span{font-size:24px}.mo-tn2 b{font:800 12px var(--display);text-align:center}.mo-tn2 small{font-size:10.5px;color:var(--ink2)}
+.rc-chips{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.rc-chip{flex:none}
+`; document.head.appendChild(st); })();
 
 })();
 </script>
