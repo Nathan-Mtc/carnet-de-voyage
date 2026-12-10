@@ -1,0 +1,99 @@
+// ================= v263 · UN GARDIEN ET UN BADGE PAR RÉGION · LE GRAND VOYAGE SE LIT DE HAUT EN BAS =================
+// Le joueur (10/12) : « le grand voyage, on ne comprend pas s'il se lit de haut en bas ; Augustine, 41 régions, Suisse,
+// Italie, Provence, gardien : tout est mélangé » → maquette validée. Et : « le but, c'est d'explorer le monde entier, pas
+// juste Rhône-Alpes → Italie, mais d'avoir des badges et des gardiens pour CHAQUE région ».
+// • Chaque région a SON gardien (un familier du type de la région) et SON badge. Le battre ouvre tous les passages qui
+//   sortent de la région. On l'affronte quand le carnet de la région a 14 tampons.
+// • Le grand voyage : le but (le monde entier : régions, badges) → 1 · où vous êtes → 2 · le gardien de la région →
+//   3 · les routes possibles (en choix, côte à côte) ; les régions déjà visitées dans une ligne repliable.
+const mo$ = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { console.error('monde', e); return d; } };
+const MO_ICO = { mont: '⛰️', flocon: '❄️', cactus: '🌵', soleil: '☀️', palmier: '🌴', vague: '🌊', arbre: '🌳', feuille: '🍁', fleur: '🌸', pomme: '🍎', raisin: '🍇', tulipe: '🌷', chateau: '🏰', colonne: '🏛️', dome: '🕌', pagode: '🏯', torii: '⛩️', tour: '🗼', etoile: '⭐' };
+const MO_TY = { mont: 'montagne', flocon: 'glace', cactus: 'chaud', soleil: 'chaud', palmier: 'chaud', vague: 'eau', arbre: 'nature', feuille: 'nature', fleur: 'nature', pomme: 'nature', raisin: 'nature', tulipe: 'nature', chateau: 'ville', colonne: 'ville', dome: 'ville', pagode: 'ville', torii: 'ville', tour: 'ville', etoile: 'ville' };
+const moRegs = () => REGIONS.filter(R => R.id !== 'grand_large' && mo$(() => rcOk(R), true));
+const moIco = id => MO_ICO[(RG[id] || {}).icon] || '🏅';
+const moTy = id => MO_TY[(RG[id] || {}).icon] || 'ville';
+const moNm = id => RG[id] ? RG[id].short || RG[id].name : '';
+// niveau du gardien : d'après ses passages gardés (l'ancien niveau demandé + 2), sinon d'après l'éloignement
+function moLv(id) {
+  const L = mo$(() => PS_EDGES.filter(E => E[2] !== 'libre' && (E[0] === id || E[1] === id)).map(E => psLv(E) + 2), []);
+  return L.length ? Math.max(4, Math.min(...L)) : 4 + 4 * ((RG[id] || {}).g || 0);
+}
+// battu ? (nouvelle clé « rg: », ou un ancien gardien de passage déjà battu depuis cette région)
+const moBeat = id => gdBeat('rg:' + id) || mo$(() => PS_EDGES.some(E => E[2] !== 'libre' && E[0] === id && gdBeat('tv:' + psKey(E))), false);
+function moGuard(id) {
+  const key = 'rg:' + id;
+  GD_REG[key] = () => gdOf(key, moTy(id), moLv(id), moNm(id), { msg: `Badge ${moIco(id)} ${moNm(id)} gagné ! Les passages qui sortent de la région sont ouverts.`, btn: 'Super !', after: () => mo$(() => gvOpen()) });
+  return GD_REG[key]();
+}
+moRegs().forEach(R => moGuard(R.id));
+// la frontière demande le gardien de la RÉGION (un seul combat ouvre tous ses passages)
+if (typeof tvReq === 'function') tvReq = (orig => function (E, k) {
+  const R = orig.apply(this, arguments);
+  return mo$(() => {
+    const from = psFrom(E), G = moGuard(from), st = (tvSt()[psKey(E)] || {}).stage || 0, beat = moBeat(from) || st > 0;
+    const n = mo$(() => zrCount(from), 0), okT = n >= ZR_NEED;
+    const html = `<ul class="ps-req">
+<li class="${okT ? 'ok' : ''}">📒 ${ZR_NEED} tampons du carnet · vous en avez ${n}${okT ? '' : ` <button class="zr-gdgo" data-zropen="${from}">Voir le carnet</button>`}</li>
+<li class="${beat ? 'ok' : ''}">👑 ${beat ? `Badge ${moIco(from)} ${esc(moNm(from))} gagné : le passage est ouvert` : `${esc(G.nm)} (${TY[G.ty].ico} niv. ${G.lv}) garde ${esc(moNm(from))}`}${beat || !okT ? '' : ` <button class="gd-go" data-gd="rg:${from}">⚔️ Affronter</button>`}</li></ul>`;
+    return Object.assign({}, R, { ok: okT && beat, html });
+  }, R);
+})(tvReq);
+// les badges : un par région
+obBadges = () => moRegs().map(R => ({ key: 'rg:' + R.id, id: R.id, nm: moNm(R.id), ico: moIco(R.id) }));
+obBadgeN = () => moRegs().filter(R => moBeat(R.id)).length;
+obBadgesHTML = function () {
+  const B = obBadges(), n = obBadgeN();
+  return `<div class="ob-bw"><h2>Mes badges</h2><p class="small">Un badge par région : battez son gardien. En gris, ceux qui restent. ${n} / ${B.length}</p>
+  <div class="ob-grid">${B.map(b => { const got = moBeat(b.id); return `<div class="ob-b${got ? ' got' : ''}"><span>${b.ico}</span><small>${esc(b.nm)}</small></div>`; }).join('')}</div>
+  <div class="cp-acts"><button class="btn green" data-closemodal="1">Fermer</button></div></div>`;
+};
+// le combat contre un gardien se lance depuis le grand voyage : on ferme l'écran
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#gvX [data-gd]')) setTimeout(() => mo$(() => gvClose()), 0); }, true);
+
+// ---------- le grand voyage, de haut en bas ----------
+gvHTML = function () {
+  const I = gvInfo(), cur = I.cur, G = moGuard(cur), beat = moBeat(cur), n = mo$(() => zrCount(cur), 0), need = ZR_NEED;
+  const regs = moRegs(), open = I.open.filter(id => RG[id]), nB = obBadgeN();
+  const tyOfR = id => `${TY[moTy(id)].ico} ${TY[moTy(id)].nm}`;
+  let h = `<div class="gv-in mo"><button class="gv-x" data-gvx="1" aria-label="Fermer">✕</button>
+  <header class="mo-goal"><span class="gv-k">Votre but</span><h2>🌍 Explorer le monde entier</h2>
+   <div class="mo-gb"><span><b>${open.length}</b> / ${regs.length} régions</span><span><b>${nB}</b> / ${regs.length} badges 🏅</span></div>
+   <span class="mo-bar"><i style="width:${(nB / Math.max(1, regs.length) * 100).toFixed(1)}%"></i></span>
+   <p>Chaque région a son gardien : battez-le pour gagner son badge et ouvrir la suite. Augustine vous attend au bout du monde.</p></header>`;
+  // 1 · où vous êtes
+  h += `<p class="mo-k">1 · Où vous êtes</p><div class="mo-here"><span class="mo-ic">${moIco(cur)}</span><div><b>${esc(moNm(cur))}</b><small>${tyOfR(cur)} · ${esc((RG[cur] || {}).mood || '')}</small>
+   <span class="mo-tb"><i style="width:${(Math.min(1, n / need) * 100).toFixed(0)}%"></i></span><small>📒 ${Math.min(n, need)} / ${need} tampons du carnet</small>
+   <button class="btn cream sm" data-zropen="${cur}">Voir le carnet</button></div></div>`;
+  // 2 · le gardien
+  h += `<p class="mo-k">2 · Le gardien de la région</p><div class="mo-gd${beat ? ' won' : ''}"><span class="mo-gi">${beat ? moIco(cur) : '👑'}</span><div><b>${beat ? `Badge ${esc(moNm(cur))} gagné !` : esc(G.nm) + ', gardien'}</b>
+   <small>${beat ? 'Les passages de la région sont ouverts.' : `${TY[G.ty].ico} niveau ${G.lv} · votre meilleur : ${I.best}`}</small></div>
+   ${beat ? '' : n >= need ? `<button class="btn green" data-gd="rg:${cur}">⚔️ Affronter</button>` : `<em>encore ${need - n} tampon${need - n > 1 ? 's' : ''}</em>`}</div>`;
+  // 3 · les routes possibles
+  const nx = I.nexts.length ? I.nexts : mo$(() => rcNearest(RG[cur]).map(R => R.id).filter(id => !rcIsOpen(id)).slice(0, 3), []);
+  h += `<p class="mo-k">3 · Ensuite, choisissez votre route</p><div class="mo-next">${nx.map(id => `<div class="mo-r"><span>${moIco(id)}</span><b>${esc(moNm(id))}</b><small>${tyOfR(id)}</small><em>${beat ? 'ouverte : allez-y !' : 'après le gardien'}</em></div>`).join('')}
+   <div class="mo-r more"><span>🌍</span><b>+ ${Math.max(0, regs.length - open.length - nx.length)} autres</b><small>plus loin</small></div></div>`;
+  // déjà visitées
+  const done = open.filter(id => id !== cur);
+  if (done.length) h += `<details class="mo-done"><summary>Déjà visitées (${done.length})</summary>${done.map(id => `<div class="mo-dn"><span>${moIco(id)}</span><b>${esc(moNm(id))}</b><small>${moBeat(id) ? '🏅 badge' : `${mo$(() => zrCount(id), 0)}/${need} tampons`}</small></div>`).join('')}</details>`;
+  return h + `</div>`;
+};
+(() => { const st = document.createElement('style'); st.textContent = `
+.gv-in.mo{display:flex;flex-direction:column;gap:8px}
+.mo-goal{background:linear-gradient(135deg,#3a2f86,#6a5fd0);color:#fff;border-radius:20px;padding:14px;border:3px solid var(--ink,#4a3528);box-shadow:0 4px 0 var(--ink,#4a3528)}
+.mo-goal .gv-k{color:#ffe08a}.mo-goal h2{margin:2px 0 8px;color:#fff;font:800 22px var(--display)}.mo-goal p{margin:8px 0 0;font-size:12.5px;opacity:.9;line-height:1.35}
+.mo-gb{display:flex;justify-content:space-between;font-size:13px}.mo-gb b{font:800 17px var(--display);color:#ffe08a}
+.mo-bar{display:block;height:10px;border-radius:6px;background:rgba(255,255,255,.2);margin-top:6px;overflow:hidden}.mo-bar i{display:block;height:100%;background:#ffd23f;border-radius:6px}
+.mo-k{margin:8px 0 0;font:800 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.mo-here,.mo-gd{display:flex;align-items:center;gap:10px;border-radius:18px;padding:10px 12px;border:3px solid var(--ink,#4a3528);background:#fffaf0;box-shadow:0 3px 0 var(--ink,#4a3528)}
+.mo-here{border-color:#e6a23c;background:#fff6dc}.mo-ic,.mo-gi{width:54px;height:54px;flex:none;border-radius:50%;background:#fff;border:2.5px solid var(--ink,#4a3528);display:flex;align-items:center;justify-content:center;font-size:28px}
+.mo-here>div,.mo-gd>div{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.mo-here b,.mo-gd b{font:800 17px var(--display)}.mo-here small,.mo-gd small{font-size:12px;color:var(--ink2);line-height:1.3}
+.mo-here .btn{align-self:flex-start;margin-top:4px}
+.mo-tb{display:block;height:9px;border-radius:6px;background:#efe3c8;overflow:hidden;margin-top:4px}.mo-tb i{display:block;height:100%;background:#4caf50}
+.mo-gd{background:#f1eefe;border-color:#534ab7}.mo-gd .mo-gi{background:#ffe9a8}.mo-gd em{font-style:normal;font:800 12px var(--display);color:#534ab7;white-space:nowrap}.mo-gd .btn{white-space:nowrap;padding:7px 12px}
+.mo-gd.won{background:#eef8ec;border-color:#3f9a55}
+.mo-next{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mo-r{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:16px;padding:8px 10px;background:#fffaf0;border:2.5px dashed #b9a98d}
+.mo-r span{font-size:22px}.mo-r b{font:800 14px var(--display)}.mo-r small{font-size:11.5px;color:var(--ink2)}.mo-r em{font-style:normal;font:800 11px var(--display);color:#6a5fd0;margin-top:2px}
+.mo-r.more{opacity:.8;background:#f6f1e6}
+.mo-done{background:#fffaf0;border-radius:16px;padding:8px 12px;border:2px solid #e3d6bd}.mo-done summary{font:800 13px var(--display);cursor:pointer}
+.mo-dn{display:flex;align-items:center;gap:8px;padding:4px 0}.mo-dn b{flex:1;font:800 13px var(--display)}.mo-dn small{font-size:12px;color:var(--ink2)}
+`; document.head.appendChild(st); })();

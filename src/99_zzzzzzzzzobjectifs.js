@@ -18,8 +18,8 @@ const obNew = () => Object.keys(ob$(() => stxS().v, {})).length;
 const obTamp = () => ob$(() => zrCount(regionAt(homeObj().lon, homeObj().lat)), 0);
 // les badges : un par passage gardé (frontière non libre)
 const OB_TER = { montagne: '⛰️', mer: '🌊', ocean: '🌊', riviere: '🏞️', marais: '🪷', foret: '🌲', jungle: '🌴', desert: '🏜️', froid: '❄️', glace: '❄️', campagne: '🌾', route: '🛣️' };
-const obBadges = () => ob$(() => PS_EDGES.filter(E => E[2] !== 'libre').map(E => ({ key: 'tv:' + psKey(E), E, nm: E[3] || `${RG[E[0]].short || RG[E[0]].name} → ${RG[E[1]].short || RG[E[1]].name}`, ico: OB_TER[E[2]] || '🏅' })), []);
-const obBadgeN = () => obBadges().filter(b => gdBeat(b.key)).length;
+let obBadges = () => ob$(() => PS_EDGES.filter(E => E[2] !== 'libre').map(E => ({ key: 'tv:' + psKey(E), E, nm: E[3] || `${RG[E[0]].short || RG[E[0]].name} → ${RG[E[1]].short || RG[E[1]].name}`, ico: OB_TER[E[2]] || '🏅' })), []);
+let obBadgeN = () => obBadges().filter(b => gdBeat(b.key)).length;
 
 // la liste, dans l'ordre : [id, texte, comment faire, test, récompense { c: pièces, p: pierres d'étoile }]
 const OB = [
@@ -34,11 +34,11 @@ const OB = [
   ['trio', 'Avoir un familier 🏘️ Ville, 🌿 Nature et 💧 Eau', 'Chaque type ouvre d’autres lieux de la carte.', () => obHasTy('ville') && obHasTy('nature') && obHasTy('eau'), { c: 150 }],
   ['lv10', 'Monter un familier au niveau 10', 'Plus de niveau = plus d’énergie, donc des voyages plus lointains.', () => obMaxLv() >= 10, { c: 200, p: 10 }],
   ['tamp', 'Remplir le carnet de votre région (14 tampons)', 'Quêtes › Carnet de région : chaque tampon est un petit défi.', () => obTamp() >= 14, { c: 200 }],
-  ['badge1', 'Gagner votre premier badge 🏅', 'Battez le gardien d’un passage (forêt, marais, montagne…) au bord de votre région.', () => obBadgeN() >= 1, { c: 300, p: 30 }],
+  ['badge1', 'Gagner votre premier badge 🏅', 'Remplissez le carnet de votre région (14 tampons), puis battez son gardien (Quêtes › Le grand voyage).', () => obBadgeN() >= 1, { c: 300, p: 30 }],
   ['tame5', 'Apprivoiser 5 familiers', 'Chaque lieu a ses habitants : regardez « À trouver ici ».', () => obTamed() >= 5, { c: 200 }],
   ['lv15', 'Monter un familier au niveau 15', 'Au niveau 15, les familiers 💧 nagent dans les grands fleuves, les ⛰️ grimpent les sommets de 1 500 m.', () => obMaxLv() >= 15, { c: 300, p: 20 }],
   ['ld3', 'Battre 3 gardiens de défi', 'Les défis ★★★ sont gardés par des familiers de niveau 22.', () => obGd('ld:') >= 3, { c: 300 }],
-  ['badge3', 'Gagner 3 badges 🏅', 'Chaque passage battu ouvre une nouvelle région.', () => obBadgeN() >= 3, { c: 500, p: 30 }],
+  ['badge3', 'Gagner 3 badges 🏅', 'Chaque gardien battu ouvre les régions voisines.', () => obBadgeN() >= 3, { c: 500, p: 30 }],
   ['tame15', 'Apprivoiser 15 familiers', 'Les plus rares vivent loin de chez vous.', () => obTamed() >= 15, { c: 400 }],
   ['lv30', 'Monter un familier au niveau 30', 'Au niveau 30 : la mer, les sommets de 3 000 m, les glaciers.', () => obMaxLv() >= 30, { c: 600, p: 50 }],
   ['badge6', 'Gagner 6 badges 🏅', 'Le monde entier vous attend.', () => obBadgeN() >= 6, { c: 800, p: 50 }],
@@ -64,13 +64,13 @@ function obCardHTML() {
   <div class="ob-bot"><span class="ob-rw">🎁 ${obRwTxt(o[4] || {})}</span>${ok ? '<button class="btn green" data-obclaim="1">Récupérer</button>' : ''}</div>
   <button class="ob-bdg" data-obbadges="1"><span>🏅</span><span><b>Mes badges</b><small>${obBadgeN()} / ${obBadges().length}</small></span><i>›</i></button></div>`;
 }
-function obBadgesHTML() {
+let obBadgesHTML = function () {
   const B = obBadges(), n = B.filter(b => gdBeat(b.key)).length;
   return `<div class="ob-bw"><h2>Mes badges</h2><p class="small">Un badge pour chaque gardien de passage battu : en gris, ceux qui restent. ${n} / ${B.length}</p>
   <div class="ob-grid">${B.map(b => { const got = gdBeat(b.key); return `<div class="ob-b${got ? ' got' : ''}"><span>${b.ico}</span><small>${esc(b.nm)}</small></div>`; }).join('')}</div>
   <p class="small ob-tip">Les passages sont les icônes au bord des régions, sur la carte « Monde ».</p>
   <div class="cp-acts"><button class="btn green" data-closemodal="1">Fermer</button></div></div>`;
-}
+};
 // dans Quêtes › Histoire, tout en haut
 if (typeof QM_HTML !== 'undefined' && QM_HTML.hist) QM_HTML.hist = (orig => function () { return obCardHTML() + orig.apply(this, arguments); })(QM_HTML.hist);
 document.addEventListener('click', ev => {
