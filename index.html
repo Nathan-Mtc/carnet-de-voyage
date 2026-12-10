@@ -49176,5 +49176,102 @@ moTreeHTML = (orig => function (cur, open) {
 .rc-chips{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.rc-chip{flex:none}
 `; document.head.appendChild(st); })();
 
+// ---------- v275 · les habitants des pièces : des personnages NOUVEAUX, qu'on voit travailler dans la pièce ----------
+// Le joueur : « je ne vois pas les familiers coudre ou être au jardin, on dit juste qu'il est là ; innove un minimum,
+// ne reprends pas d'autres familiers existants ailleurs dans le jeu, ni les gardiens ».
+// Six habitants inventés pour le Foyer (aucun n'existe ailleurs) ; chacun est dessiné dans sa pièce, avec un petit geste animé.
+const RC_O = 'stroke="#4a3528" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+const RC_FACE = (x, y, s = 1) => `<circle cx="${x - 9 * s}" cy="${y}" r="${3.2 * s}" fill="#2b1d14"/><circle cx="${x + 9 * s}" cy="${y}" r="${3.2 * s}" fill="#2b1d14"/><circle cx="${x - 8 * s}" cy="${y - 1.2 * s}" r="${1 * s}" fill="#fff"/><circle cx="${x + 10 * s}" cy="${y - 1.2 * s}" r="${1 * s}" fill="#fff"/><ellipse cx="${x - 15 * s}" cy="${y + 6 * s}" rx="${4.5 * s}" ry="${2.6 * s}" fill="#f4a3a8" opacity=".7"/><ellipse cx="${x + 15 * s}" cy="${y + 6 * s}" rx="${4.5 * s}" ry="${2.6 * s}" fill="#f4a3a8" opacity=".7"/>`;
+const RC_ART = {
+  // Binette, le wombat jardinier : chapeau de paille, arrosoir qui verse
+  jardin: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="40" ry="5" fill="#000" opacity=".12"/>
+    <path d="M20 108 Q18 66 52 58 Q86 54 92 84 Q96 108 80 110 Z" fill="#a9825e" ${RC_O}/><circle cx="34" cy="50" r="8" fill="#a9825e" ${RC_O}/><circle cx="74" cy="48" r="8" fill="#a9825e" ${RC_O}/>
+    <ellipse cx="54" cy="66" rx="30" ry="24" fill="#b99168" ${RC_O}/><ellipse cx="54" cy="76" rx="11" ry="7" fill="#e8d2b4" ${RC_O}/><ellipse cx="54" cy="72" rx="5" ry="3.4" fill="#4a3528"/>${RC_FACE(54, 62, 0.9)}
+    <ellipse cx="54" cy="44" rx="34" ry="7" fill="#f2cf6b" ${RC_O}/><path d="M36 44 Q38 26 54 25 Q70 26 72 44" fill="#f2cf6b" ${RC_O}/><path d="M37 40 H71" stroke="#e07a5f" stroke-width="5"/>
+    <g class="rc-pour"><path d="M84 80 H104 L102 98 H86 Z" fill="#7fb6d6" ${RC_O}/><path d="M104 84 L114 76" ${RC_O} fill="none"/><path d="M84 84 Q76 88 84 94" fill="none" ${RC_O}/>
+    <circle class="rc-drop" cx="114" cy="84" r="2.4" fill="#5aa9e6"/><circle class="rc-drop d2" cx="113" cy="90" r="2" fill="#5aa9e6"/></g>
+    <path d="M110 110 Q110 100 104 96 M110 104 Q116 98 118 100" fill="none" stroke="#4caf50" stroke-width="3" stroke-linecap="round"/></svg>`,
+  // Tambouille, l'ornithorynque cuisinier : toque, marmite qui fume, cuillère qui tourne
+  cuisine: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="40" ry="5" fill="#000" opacity=".12"/>
+    <path d="M18 108 Q16 70 46 64 Q76 60 82 90 Q84 110 66 110 Z" fill="#8f6a4e" ${RC_O}/><path d="M60 108 Q74 114 84 104" fill="#7a5a42" ${RC_O}/>
+    <ellipse cx="46" cy="62" rx="24" ry="21" fill="#9a7457" ${RC_O}/><path d="M40 74 Q46 92 66 88 Q74 84 66 76 Q56 72 40 74Z" fill="#5c4a3d" ${RC_O}/>${RC_FACE(44, 58, 0.85)}
+    <path d="M28 42 Q20 22 36 22 Q40 10 52 16 Q64 10 66 24 Q78 26 68 42 Z" fill="#fff" ${RC_O}/><path d="M30 42 H66" ${RC_O}/>
+    <path d="M70 86 H112 V104 Q112 110 106 110 H76 Q70 110 70 104 Z" fill="#6b7d8c" ${RC_O}/><path d="M66 86 H116" ${RC_O}/>
+    <g class="rc-steam"><path d="M82 78 Q78 70 84 64 Q90 58 86 50" fill="none" stroke="#fff" stroke-width="3" opacity=".9" stroke-linecap="round"/><path d="M98 78 Q94 70 100 64 Q106 58 102 50" fill="none" stroke="#fff" stroke-width="3" opacity=".9" stroke-linecap="round"/></g>
+    <g class="rc-stir"><path d="M92 88 L80 60" stroke="#c9a06a" stroke-width="4" stroke-linecap="round"/></g></svg>`,
+  // Sureau, le tamanoir herboriste : long museau, mortier et pilon qui pile
+  herbo: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="40" ry="5" fill="#000" opacity=".12"/>
+    <path d="M14 108 Q14 72 44 68 Q74 66 78 96 Q80 110 62 110 Z" fill="#8c8a83" ${RC_O}/><path d="M26 76 Q44 92 70 82" fill="none" stroke="#3b3a36" stroke-width="7" stroke-linecap="round"/><path d="M26 76 Q44 92 70 82" fill="none" stroke="#f3efe4" stroke-width="3" stroke-linecap="round"/>
+    <path d="M30 58 Q40 40 58 46 Q78 50 98 64 Q102 68 96 70 Q76 70 58 72 Q34 74 30 58Z" fill="#a3a097" ${RC_O}/><circle cx="34" cy="46" r="7" fill="#a3a097" ${RC_O}/>
+    <circle cx="50" cy="56" r="3.2" fill="#2b1d14"/><circle cx="51" cy="55" r="1" fill="#fff"/><ellipse cx="46" cy="64" rx="4.5" ry="2.6" fill="#f4a3a8" opacity=".7"/>
+    <path d="M44 40 Q52 30 62 36" fill="none" stroke="#6aa84f" stroke-width="4" stroke-linecap="round"/><ellipse cx="62" cy="35" rx="6" ry="3.5" fill="#8bc34a" ${RC_O} transform="rotate(-20 62 35)"/>
+    <path d="M78 92 H112 Q110 110 95 110 Q80 110 78 92Z" fill="#d9c7a8" ${RC_O}/><path d="M86 92 Q90 86 96 92 Q100 86 104 92" fill="#7cb342" stroke="#4a3528" stroke-width="2"/>
+    <g class="rc-pound"><path d="M100 90 L110 62" stroke="#a87a50" stroke-width="7" stroke-linecap="round"/><path d="M100 90 L110 62" stroke="#4a3528" stroke-width="1.5" opacity=".4"/></g></svg>`,
+  // Fifrelin, le pangolin couturier-forgeron : écailles, petit marteau sur l'enclume, bobine de fil
+  couture: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="42" ry="5" fill="#000" opacity=".12"/>
+    <path d="M14 108 Q12 62 48 58 Q82 56 84 92 Q86 110 64 110 Z" fill="#c98f5e" ${RC_O}/>
+    <path d="M22 96 Q30 86 38 96 M36 90 Q44 80 52 90 M50 86 Q58 76 66 86 M30 80 Q38 70 46 80 M44 74 Q52 64 60 74 M58 80 Q66 70 74 80" fill="none" stroke="#8a5a2e" stroke-width="2.5"/>
+    <ellipse cx="44" cy="58" rx="22" ry="18" fill="#e0b48a" ${RC_O}/><path d="M60 62 Q72 64 74 70 Q66 72 58 68Z" fill="#e0b48a" ${RC_O}/>${RC_FACE(42, 56, 0.85)}
+    <path d="M28 44 Q30 30 44 36 Q56 28 60 44" fill="#c98f5e" ${RC_O}/>
+    <path d="M84 96 H114 L108 104 H90 Z" fill="#5b6470" ${RC_O}/><path d="M80 90 H116 Q114 96 108 96 H88 Q82 96 80 90Z" fill="#7a8592" ${RC_O}/>
+    <g class="rc-ham"><path d="M74 72 L96 84" stroke="#a87a50" stroke-width="5" stroke-linecap="round"/><rect x="92" y="76" width="12" height="10" rx="2" fill="#6b7d8c" ${RC_O} transform="rotate(28 98 81)"/></g>
+    <circle class="rc-spark" cx="100" cy="88" r="2.5" fill="#ffd23f"/>
+    <rect x="18" y="98" width="14" height="12" rx="2" fill="#e57373" ${RC_O}/><path d="M32 102 Q44 96 52 104" fill="none" stroke="#e57373" stroke-width="2"/></svg>`,
+  // Plumetis, la poule soie : boule de duvet, couve un nid où un œuf gigote
+  nurserie: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="40" ry="5" fill="#000" opacity=".12"/>
+    <path d="M22 104 Q60 118 98 104 Q96 92 60 92 Q24 92 22 104Z" fill="#c9a06a" ${RC_O}/><path d="M28 100 L40 96 M50 104 L62 98 M74 102 L86 96" stroke="#8a6a40" stroke-width="2.5"/>
+    <g class="rc-egg"><ellipse cx="88" cy="94" rx="9" ry="11" fill="#fff6e8" ${RC_O}/><path d="M82 92 L86 96 L90 92 L94 96" fill="none" stroke="#e6c97a" stroke-width="2"/></g>
+    <path d="M28 92 Q20 70 34 62 Q30 44 50 44 Q56 30 70 40 Q88 38 86 58 Q100 68 88 90 Q60 100 28 92Z" fill="#fdfbf6" ${RC_O}/>
+    <circle cx="58" cy="36" r="9" fill="#fdfbf6" ${RC_O}/><circle cx="66" cy="30" r="6" fill="#fdfbf6" ${RC_O}/>
+    ${RC_FACE(58, 60, 0.8)}<path d="M55 68 L61 68 L58 73Z" fill="#f2a33a" stroke="#4a3528" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M52 48 Q58 44 64 48" fill="none" stroke="#e57373" stroke-width="5" stroke-linecap="round"/></svg>`,
+  // Astrolabe, le tarsier astronome : yeux immenses, longue-vue, étoiles qui scintillent
+  observ: `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="112" rx="38" ry="5" fill="#000" opacity=".12"/>
+    <path d="M26 108 Q24 74 48 70 Q72 68 74 96 Q76 110 58 110 Z" fill="#c8a27c" ${RC_O}/><path d="M70 100 Q96 104 104 84 Q110 70 100 60" fill="none" stroke="#c8a27c" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="28" cy="44" r="10" fill="#e3c4a2" ${RC_O}/><circle cx="72" cy="44" r="10" fill="#e3c4a2" ${RC_O}/>
+    <ellipse cx="50" cy="58" rx="26" ry="22" fill="#d8b48c" ${RC_O}/>
+    <circle cx="40" cy="56" r="10" fill="#fff" ${RC_O}/><circle cx="60" cy="56" r="10" fill="#fff" ${RC_O}/><circle cx="41" cy="57" r="6.5" fill="#6b3f1f"/><circle cx="61" cy="57" r="6.5" fill="#6b3f1f"/><circle cx="43" cy="54" r="2.4" fill="#fff"/><circle cx="63" cy="54" r="2.4" fill="#fff"/>
+    <ellipse cx="50" cy="70" rx="3" ry="2" fill="#4a3528"/>
+    <path d="M72 70 L106 40" stroke="#3d5a80" stroke-width="9" stroke-linecap="round"/><path d="M72 70 L106 40" stroke="#4a3528" stroke-width="1.5" opacity=".5"/><circle cx="106" cy="40" r="6" fill="#98c1d9" ${RC_O}/>
+    <path class="rc-star" d="M96 16 l2 5 5 .5 -4 3 1.5 5 -4.5 -3 -4.5 3 1.5 -5 -4 -3 5 -.5z" fill="#ffd23f" stroke="#c98a1a" stroke-width="1"/><circle class="rc-star s2" cx="114" cy="22" r="2.5" fill="#ffe680"/><circle class="rc-star s3" cx="80" cy="10" r="2" fill="#ffe680"/></svg>`,
+};
+const RC_NEW = {
+  jardin: ['Binette le wombat jardinier', 'Chapeau de paille vissé sur la tête, il arrose tout ce qui pousse… et parfois ses pieds.'],
+  cuisine: ['Tambouille l’ornithorynque cuisinier', 'Il goûte avec le bec, remue avec la queue, et ça sent toujours bon.'],
+  herbo: ['Sureau le tamanoir herboriste', 'Son long museau flaire la bonne herbe à trois prés de distance.'],
+  couture: ['Fifrelin le pangolin couturier', 'Fil et enclume : il coud le jour, il martèle les boutons la nuit.'],
+  forge: ['Fifrelin le pangolin couturier', 'Fil et enclume : il coud le jour, il martèle les boutons la nuit.'],
+  nurserie: ['Plumetis la poule soie', 'Une boule de duvet qui couve tout ce qui ressemble à un œuf.'],
+  observ: ['Astrolabe le tarsier astronome', 'Avec des yeux pareils, il voit les étoiles même en plein jour.'],
+};
+hmWorkHTML = function (R) {
+  const K = R && RC_NEW[R.id]; if (!K) return '';
+  return `<div class="rc-keep"><span>${RC_ART[R.id] || RC_ART.couture}</span><div><small>Tient la pièce</small><b>${esc(K[0])}</b><em>${esc(K[1])}</em></div></div>`;
+};
+// on le voit travailler DANS la pièce (sur le dessin)
+window.__rcArt = id => RC_ART[id];
+const rcStage = () => rcx$(() => {
+  const st = document.querySelector('#panelBody .hm-stage'); if (!st) return;
+  const id = typeof hmRoom !== 'undefined' ? hmRoom : ''; const art = RC_ART[id === 'forge' ? 'couture' : id];
+  let n = st.querySelector('.rc-npc'); if (!art) { if (n) n.remove(); return; }
+  if (!n || n.dataset.r !== id) { if (n) n.remove(); st.insertAdjacentHTML('beforeend', `<div class="rc-npc" data-r="${id}" title="${esc((RC_NEW[id] || [''])[0])}">${art}</div>`); }
+});
+renderPanel = (orig => function () { const r = orig.apply(this, arguments); setTimeout(rcStage, 30); return r; })(renderPanel);
+setInterval(() => { if (!document.hidden) rcStage(); }, 1500);
+(() => { const st = document.createElement('style'); st.textContent = `
+.rc-npc{position:absolute;right:6px;bottom:4px;width:104px;height:104px;z-index:3;pointer-events:none;animation:rcBob 2.6s ease-in-out infinite;filter:drop-shadow(0 3px 2px rgba(0,0,0,.15))}
+.rc-npc svg,.rc-keep svg{width:100%;height:100%;overflow:visible}
+@keyframes rcBob{50%{transform:translateY(-3px)}}
+.rc-drop{animation:rcDrop 1s linear infinite}.rc-drop.d2{animation-delay:.5s}@keyframes rcDrop{0%{transform:translate(0,0);opacity:1}100%{transform:translate(2px,22px);opacity:0}}
+.rc-pour{transform-origin:94px 90px;animation:rcPour 2.4s ease-in-out infinite}@keyframes rcPour{50%{transform:rotate(12deg)}}
+.rc-steam{animation:rcSteam 2s ease-in-out infinite}@keyframes rcSteam{0%{transform:translateY(4px);opacity:.2}50%{opacity:.9}100%{transform:translateY(-6px);opacity:0}}
+.rc-stir{transform-origin:92px 88px;animation:rcStir 1.4s ease-in-out infinite}@keyframes rcStir{50%{transform:rotate(-18deg)}}
+.rc-pound{transform-origin:100px 90px;animation:rcPound .8s ease-in-out infinite}@keyframes rcPound{50%{transform:translate(-3px,8px)}}
+.rc-ham{transform-origin:74px 72px;animation:rcHam .7s ease-in-out infinite}@keyframes rcHam{0%,100%{transform:rotate(-16deg)}45%{transform:rotate(6deg)}}
+.rc-spark{animation:rcSpark .7s ease-in-out infinite}@keyframes rcSpark{0%,40%{opacity:0}50%{opacity:1}80%,100%{opacity:0}}
+.rc-egg{transform-origin:88px 104px;animation:rcEgg 1.8s ease-in-out infinite}@keyframes rcEgg{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-10deg)}80%{transform:rotate(10deg)}90%{transform:rotate(-6deg)}}
+.rc-star{animation:rcTw 1.6s ease-in-out infinite}.rc-star.s2{animation-delay:.5s}.rc-star.s3{animation-delay:1s}@keyframes rcTw{50%{opacity:.2}}
+`; document.head.appendChild(st); })();
+
 })();
 </script>
