@@ -674,3 +674,26 @@ setInterval(() => rcx$(() => { if (typeof S === 'undefined' || !S) return; const
 akStep = () => null;
 rcx$(() => { if (typeof S !== 'undefined' && S && S.cn) S.cn.newPage = 0; });
 setInterval(() => rcx$(() => { if (S && S.cn && S.cn.newPage) S.cn.newPage = 0; }), 2000);
+
+// v284 · « À quoi sert Objectif ? » → l'onglet ne garde que ça : le prochain objectif, puis le chemin des 20 étapes
+// (faites cochées, la suivante en avant, les autres en gris). Badges et tampons sont déjà dans Le voyage.
+const obListHTML = () => {
+  const G = obS().got, cur = obCur(), n = Object.keys(G).length;
+  return `<p class="ob-lk">Le chemin <span>${n} / ${OB.length}</span></p><ol class="ob-list">${OB.map((o, i) => {
+    const got = !!G[o[0]], on = cur && cur[0] === o[0];
+    return `<li class="${got ? 'got' : on ? 'on' : ''}"><i>${got ? '✓' : i + 1}</i><span>${o[1]}</span><small>${got ? '' : obRwTxt(o[4] || {}).replace(' pierres d’étoile', '')}</small></li>`;
+  }).join('')}</ol>`;
+};
+if (typeof QM_HTML !== 'undefined') QM_HTML.hist = function () { return String(obCardHTML()).replace(/<button class="ob-bdg"[\s\S]*?<\/button>/, '') + obListHTML(); };
+obClaim = (orig => function () { const r = orig.apply(this, arguments); rcx$(() => { const L = document.querySelector('.ob-list'), K = document.querySelector('.ob-lk'); if (L && K) { K.remove(); L.outerHTML = obListHTML(); } }); return r; })(obClaim);
+{
+  const st = document.createElement('style');
+  st.textContent = `.ob-lk{display:flex;justify-content:space-between;margin:4px 2px 6px;font:800 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2,#7a6250)}
+.ob-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:3px}
+.ob-list li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:11px;font-size:13px;color:#a89a8c}
+.ob-list li i{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 11px var(--display);font-style:normal;background:#efe6d6;color:#a89a8c}
+.ob-list li span{flex:1;min-width:0}.ob-list li small{flex:none;font:800 11px var(--display);color:#c2b29a;white-space:nowrap}
+.ob-list li.got{color:var(--ink2,#7a6250)}.ob-list li.got i{background:#4caf50;color:#fff}.ob-list li.got span{text-decoration:line-through;text-decoration-color:rgba(0,0,0,.25)}
+.ob-list li.on{background:#f1eefe;border:2px solid #7a6cc4;color:var(--ink,#4a3528);font-weight:700}.ob-list li.on i{background:#7a6cc4;color:#fff}.ob-list li.on small{color:#9a6a00}`;
+  document.head.appendChild(st);
+}
