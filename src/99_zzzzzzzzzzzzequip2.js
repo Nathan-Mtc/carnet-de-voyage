@@ -601,3 +601,30 @@ document.addEventListener('click', ev => {
 .rc-here .mo-tb{margin-top:3px;height:7px}.rc-here .btn{flex:none;white-space:nowrap}`;
   document.head.appendChild(st);
 }
+
+// v282 · « le radar on peut supprimer » : plus de bouton radar, il ne s'allume plus, plus de messages « c'est sur le radar ».
+zfBtn = function () { const b = document.getElementById('zfBtn'); if (b) b.remove(); };
+zfRadarSet = (orig => function () { return orig.call(this, false); })(zfRadarSet);
+toast = (orig => function (msg) { if (typeof msg === 'string' && /radar/i.test(msg)) return; return orig.apply(this, arguments); })(toast);
+rcx$(() => zfBtn());
+// v282 · « quand un familier est de retour de voyage, l'encadré est trop grand » : la fenêtre du retour, en compact.
+{
+  const st = document.createElement('style');
+  st.textContent = `#zfBtn{display:none!important}
+.mbox:has(>.hhead){padding-top:12px}
+.mbox>.hhead{gap:10px;margin-bottom:6px}.mbox>.hhead>img{width:46px;height:46px}.mbox>.hhead h2{font-size:18px;margin:0 0 3px}
+.mbox>.hhead .hstats{gap:4px}.mbox>.hhead .hstats>span{font-size:11.5px;padding:1px 7px}
+.mbox>.zh-ok{margin:4px 0 6px;padding:6px 10px;border-radius:12px}.mbox>.zh-ok .zh-k{display:none}
+.mbox>.zh-ok ul{margin:0;padding:0;list-style:none}.mbox>.zh-ok li{font-size:13px;line-height:1.3;margin:0}
+.mbox>.haul{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;margin:2px 0 4px;padding-top:8px;overflow:visible}
+.mbox>.haul .hcard{min-height:0;padding:16px 4px 6px;border-radius:14px}
+.mbox>.haul .hcard .hico{width:40px;height:40px;margin:0 auto 2px}.mbox>.haul .hcard .hico>svg{width:40px;height:40px}
+.mbox>.haul .hcard .usbd,.mbox>.haul .hcard .rgp,.mbox>.haul .hcard .obu,.mbox>.haul .hcard .utb,.mbox>.haul .hcard .hr,.mbox>.haul .hcard .obspark{display:none!important}
+.mbox>.haul .hcard b{font-size:11px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mbox>.haul .hcard .hnew{font-size:9px;padding:1px 6px;top:3px!important;transform:none!important;left:50%!important;right:auto!important;translate:-50% 0}
+.mbox>.haul .hcard .hx{top:3px;right:4px;font-size:11px}.mbox>.zh-more{margin:2px 0}.mbox>.zh-more summary{font-size:12px;padding:3px 10px}
+.mbox>.jr-bar{padding:7px 10px;margin:4px 0 8px}.mbox>.jr-bar .jr-bh b{font-size:14px}.mbox>.jr-bar .jr-bh span{font-size:12px}
+.mbox>.jr-bar .jr-bb{margin-top:4px}.mbox>.jr-bar .jr-none{display:none}
+.mbox>.btn.big.wide[data-closemodal]{padding:10px 14px;font-size:17px}`;
+  document.head.appendChild(st);
+}

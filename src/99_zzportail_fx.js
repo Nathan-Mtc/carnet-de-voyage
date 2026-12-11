@@ -307,7 +307,7 @@ if (typeof renderBag === 'function') renderBag = (orig => function (box) {
 function ptReadyMark() {
   try {
     const on = ecoOn() && stonesN() >= ECO_STAR10;
-    document.querySelectorAll('[data-nav="village"],[data-sub="machine"]').forEach(b => b.classList.toggle('pt-ready', on));
+    document.querySelectorAll('[data-sub="machine"]').forEach(b => b.classList.toggle('pt-ready', on));
   } catch (e) {}
 }
 renderNav = (o => function () { const r = o.apply(this, arguments); ptReadyMark(); return r; })(renderNav);
