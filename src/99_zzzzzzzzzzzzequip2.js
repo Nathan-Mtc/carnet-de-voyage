@@ -374,35 +374,26 @@ if (typeof h3Chars === 'function') h3Chars = (orig => function (R, l, who, blk) 
 // à chaque coup), Fifrelin hoche la tête au rythme de l'aiguille, Plumetis couve en respirant doucement, Astrolabe
 // guette les étoiles et sursaute de joie quand il en voit une. 35 % plus grands.
 const RC_MOVE = { jardin: 'water', cuisine: 'stir', herbo: 'pound', couture: 'sew', forge: 'sew', nurserie: 'brood', observ: 'watch' };
-drawChar = (orig => function (k) { const s = orig.apply(this, arguments); return (k && typeof k === 'object' && RC_ACC[k.sp] && typeof s === 'string') ? s.replace(/<path d="M14 338 C90 322[^>]*\/>/, '') : s; })(drawChar);
-h3Chars = (orig => function (R, l, who, blk) {
-  const N = R && RC_NPC[R.id], P = H3P, n0 = P ? P.children.length : 0;
-  const r = orig.apply(this, arguments);
-  if (!N || !P) return r;
-  rcx$(() => {
-    const G = P.children[n0]; if (!G || !G.isGroup) return;
-    const sp = G.children.find(c => c.isSprite); if (!sp) return;
-    G.scale.setScalar(1.35);
-    const A = HM_ACT[R.id] || {}, PL = (typeof A.p === 'function' ? A.p(l) : A.p || []).map(q => [q[0], q[1], q[2] || 0]);
-    const spots = PL.length ? PL : [[G.position.x, G.position.z, 0]], mv = RC_MOVE[R.id] || 'stir';
-    const SW = Math.abs(sp.scale.x), SH = sp.scale.y, y0 = SH / 2 - .06, WORK = 7, WALK = 1.6, CYC = WORK + WALK;
-    const fx = G.children.filter(c => !c.isSprite && c.isGroup);
-    h3Anim(t => {
-      const n = spots.length, k = Math.floor(t / CYC) % n, f = (t % CYC);
-      const a = spots[k], b = spots[(k + 1) % n], walking = n > 1 && f > WORK;
-      let x = a[0], z = a[1], h = a[2] || 0;
-      if (walking) { const w = (f - WORK) / WALK, e = w * w * (3 - 2 * w); x = a[0] + (b[0] - a[0]) * e; z = a[1] + (b[1] - a[1]) * e; h = 0; }
-      G.position.set(x, h, z);
-      sp.material.rotation = 0; sp.scale.set(SW, SH, 1); sp.position.y = y0;
-      if (walking) { const d = Math.sign((b[0] - a[0]) - (b[1] - a[1])) || 1; sp.scale.x = SW * (d < 0 ? -1 : 1); sp.position.y = y0 + Math.abs(Math.sin(t * 10)) * .14; }
-      else if (mv === 'water') { const p = Math.max(0, Math.sin(t * 1.8)); sp.material.rotation = -.16 * p; sp.position.y = y0 - .04 * p; }
-      else if (mv === 'stir') { sp.position.y = y0 + Math.abs(Math.sin(t * 6)) * .06; }
-      else if (mv === 'pound') { const p = Math.pow(Math.abs(Math.sin(t * 4)), 6); sp.scale.y = SH * (1 - .07 * p); sp.position.y = y0 - SH * .035 * p; }
-      else if (mv === 'sew') { sp.material.rotation = Math.sin(t * 8) > .6 ? -.05 : 0; sp.position.y = y0 + (Math.sin(t * 8) > .6 ? -.03 : 0); }
-      else if (mv === 'brood') { sp.scale.y = SH * (1 + Math.sin(t * 1.6) * .025); sp.scale.x = SW * (1 - Math.sin(t * 1.6) * .015); }
-      else if (mv === 'watch') { const ph = t % 5, hop = ph < .5 ? Math.sin(ph / .5 * Math.PI) : 0; sp.position.y = y0 + hop * .35; }
-      fx.forEach(c => { c.visible = !walking; });
-    });
+drawChar = (orig => function (k) { const s = orig.apply(this, arguments); return (k && typeof k === 'object' && RC_ACC[k.sp] && typeof s === 'string') ? s.replace(/<path d="M14 338 C90 322[^>]*\/>/, '').replace(/<ellipse cx="160" cy="334"[^>]*\/>/, '') : s; })(drawChar);
+// v279 : appelé directement par h3Chars (76) pour les habitants : pas d'ombre au sol, pas de roulis, leur propre geste
+function h3NpcMove(R, l, G, sp, SW, SH, fxg) {
+  const A = HM_ACT[R.id] || {}, PL = (typeof A.p === 'function' ? A.p(l) : A.p || []).map(q => [q[0], q[1], q[2] || 0]);
+  const spots = PL.length ? PL : [[G.position.x, G.position.z, 0]], mv = RC_MOVE[R.id] || 'stir', mat = sp.material;
+  const y0 = SH / 2 - .06, WORK = 7, WALK = 1.6, CYC = WORK + WALK;
+  h3Anim(t => {
+    const n = spots.length, k = Math.floor(t / CYC) % n, f = t % CYC;
+    const a = spots[k], b = spots[(k + 1) % n], walking = n > 1 && f > WORK;
+    let x = a[0], z = a[1], h = a[2] || 0;
+    if (walking) { const w = (f - WORK) / WALK, e = w * w * (3 - 2 * w); x = a[0] + (b[0] - a[0]) * e; z = a[1] + (b[1] - a[1]) * e; h = 0; }
+    G.position.set(x, h, z);
+    mat.rotation = 0; sp.scale.set(SW, SH, 1); sp.position.y = y0;
+    if (walking) { const d = Math.sign((b[0] - a[0]) - (b[1] - a[1])) || 1; sp.scale.x = SW * (d < 0 ? -1 : 1); sp.position.y = y0 + Math.abs(Math.sin(t * 10)) * .16; }
+    else if (mv === 'water') { const p = Math.max(0, Math.sin(t * 1.8)); sp.scale.y = SH * (1 - .05 * p); sp.position.y = y0 - SH * .025 * p; }
+    else if (mv === 'stir') { sp.position.y = y0 + Math.abs(Math.sin(t * 6)) * .08; }
+    else if (mv === 'pound') { const p = Math.pow(Math.abs(Math.sin(t * 4)), 6); sp.scale.y = SH * (1 - .08 * p); sp.scale.x = SW * (1 + .04 * p); sp.position.y = y0 - SH * .04 * p; }
+    else if (mv === 'sew') { const p = Math.sin(t * 8) > .6 ? 1 : 0; sp.position.y = y0 - .04 * p; }
+    else if (mv === 'brood') { sp.scale.y = SH * (1 + Math.sin(t * 1.6) * .03); sp.scale.x = SW * (1 - Math.sin(t * 1.6) * .015); }
+    else if (mv === 'watch') { const ph = t % 5, hop = ph < .5 ? Math.sin(ph / .5 * Math.PI) : 0; sp.position.y = y0 + hop * .4; }
+    fxg.visible = !walking;
   });
-  return r;
-})(h3Chars);
+}

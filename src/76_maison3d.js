@@ -347,8 +347,8 @@ function h3Chars(R, l, who, blk) {
     const [x0, y0, z = 0] = P[i], fx = i < (A.n || 1) || A.all ? A.fx : '', walk = ['', 'read', 'go', 'star'].includes(fx) && z === 0 && free.length;
     const G = new THREE.Group(); G.position.set(x0, z, y0); H3P.add(G); const Q = H3P; H3P = G; const x = 0, y = 0, zz = 0;
     const mat = new THREE.SpriteMaterial({ map: h3Portrait(k, fx === 'zzz' ? 'dodo' : fx === 'love' ? 'amour' : fx ? 'rire' : 'content'), transparent: true }), sp = new THREE.Sprite(mat);
-    const SW = 2.3, SH = 2.52; sp.scale.set(SW, SH, 1); sp.position.set(0, SH / 2 - .06, 0); G.add(sp);
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(.5, 24), new THREE.MeshBasicMaterial({ map: h3Canvas('soft', 64, 64, (g2, w, h) => { const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(58,36,24,.35)'); gr.addColorStop(1, 'rgba(58,36,24,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; G.add(sh);
+    const npc = String(k).startsWith('npc:'), SW = npc ? 3.1 : 2.3, SH = npc ? 3.4 : 2.52; sp.scale.set(SW, SH, 1); sp.position.set(0, SH / 2 - .06, 0); G.add(sp);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(.5, 24), new THREE.MeshBasicMaterial({ map: h3Canvas('soft', 64, 64, (g2, w, h) => { const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(58,36,24,.35)'); gr.addColorStop(1, 'rgba(58,36,24,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; if (!npc) G.add(sh);
     const fxg = new THREE.Group(); G.add(fxg); H3P = fxg;
     const up = (ic, n, s = .42, dx = .6) => { for (let j = 0; j < n; j++) { const m = h3Sprite(ic, x + dx, y, zz + 2, s); h3Anim(t => { const u = (t * .45 + j / n + i * .3) % 1; m.position.set(x + dx + Math.sin(u * 6 + j) * .15, zz + 1.9 + u * 1.3, y); m.material.opacity = u < .2 ? u * 5 : 1 - (u - .2) / .8; }); } };
     if (fx === 'water') { const can = new THREE.Group(); can.position.set(.75, .95, .15); fxg.add(can); { const W = H3P; H3P = can; hB(-.22, -.17, -.18, .44, .34, .38, '#5fa8d8', .1); const s2 = hCy(.32, 0, .08, .05, .5, '#5fa8d8'); s2.rotation.z = -1; hTo(-.05, 0, .25, .14, .03, '#4a90c0'); H3P = W; } h3Anim(t => { can.rotation.z = -.15 - Math.max(0, Math.sin((t + i) * 2)) * .5; });
@@ -369,6 +369,7 @@ function h3Chars(R, l, who, blk) {
     H3P = Q;
     // il vit sa vie : travaille à son poste, puis fait un petit tour dans la pièce et revient
     const tgt = walk ? free[(i * 7 + k.length * 3) % free.length] : null, CY = 16 + i * 3;
+    if (npc && typeof h3NpcMove === 'function') { h3NpcMove(R, l, G, sp, SW, SH, fxg); return; }
     h3Anim(t => {
       const q = t + i * .7, u = ((t + i * 5) % CY) / CY; let px = x0, py = y0, moving = false, dir = 0;
       if (tgt) { const seg = (a, b, f) => a + (b - a) * f; if (u < .45) {} else if (u < .58) { const f = (u - .45) / .13; px = seg(x0, tgt[0], f); py = seg(y0, tgt[1], f); moving = true; dir = Math.sign((tgt[0] - x0) - (tgt[1] - y0)); } else if (u < .85) { px = tgt[0]; py = tgt[1]; } else { const f = (u - .85) / .15; px = seg(tgt[0], x0, f); py = seg(tgt[1], y0, f); moving = true; dir = -Math.sign((tgt[0] - x0) - (tgt[1] - y0)); } }
