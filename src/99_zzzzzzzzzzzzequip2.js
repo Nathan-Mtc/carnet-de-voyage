@@ -697,3 +697,48 @@ obClaim = (orig => function () { const r = orig.apply(this, arguments); rcx$(() 
 .ob-list li.on{background:#f1eefe;border:2px solid #7a6cc4;color:var(--ink,#4a3528);font-weight:700}.ob-list li.on i{background:#7a6cc4;color:#fff}.ob-list li.on small{color:#9a6a00}`;
   document.head.appendChild(st);
 }
+
+// v285 · « quand je clique sur Défis, je ne veux pas qu'on me propose 1, 2 ou 3 étoiles : une animation, un voile qui montre
+// que c'est sérieux ; ça affiche, on reclique et ça enlève ».
+// • Défis = un interrupteur. Éteint : aucun lieu à défi sur la carte. Allumé : un voile sombre descend sur la carte
+//   (bords assombris, bandeau « Défis » qui s'efface), les lieux à défi apparaissent et les autres lieux pâlissent.
+let rcDef = false;
+ldShow = (orig => function (D, st) { return rcDef; })(ldShow);
+function rcDefSet(on) {
+  rcDef = !!on; document.body.classList.toggle('rc-def', rcDef);
+  rcx$(() => {
+    const cc = map.getCanvasContainer(), cv = cc.querySelector('canvas'); let v = document.getElementById('rcVeil');
+    if (rcDef) {
+      if (v) v.remove(); v = document.createElement('div'); v.id = 'rcVeil'; v.innerHTML = '<div class="rv-b"><b>Défis</b><small>Des lieux gardés. Préparez-vous.</small></div>';
+      cc.insertBefore(v, cv ? cv.nextSibling : cc.firstChild);
+    } else if (v) { v.classList.add('out'); setTimeout(() => v.remove(), 450); }
+  });
+  rcx$(() => { const b = document.querySelector('#ldFilt .ld-fb'); if (b) b.classList.toggle('act', rcDef); });
+  rcx$(() => ldRefresh());
+  if (rcDef) setTimeout(() => rcx$(() => { if (!rcDef) return; if (map.getZoom() < 12) toast('Rapprochez-vous de la carte pour voir les lieux à défi.'); else if (!ldList.length) toast('Aucun lieu à défi dans ce coin : déplacez la carte.'); }), 900);
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('#ldFilt [data-ldo]'); if (!b) return;
+  ev.stopPropagation(); ev.preventDefault(); rcDefSet(!rcDef);
+}, true);
+ldFiltBtn = (orig => function () { const r = orig.apply(this, arguments); rcx$(() => { const b = document.querySelector('#ldFilt .ld-fb'); if (b) { b.classList.toggle('act', rcDef); const i = b.querySelector('i'); if (i) i.remove(); } }); return r; })(ldFiltBtn);
+{
+  const st = document.createElement('style');
+  st.textContent = `#ldFilt .ld-fm{display:none!important}
+#ldFilt .ld-fb.act{background:#3a2140;border-color:#1e0f22;color:#ffd9a8;box-shadow:0 3px 0 #1e0f22,0 0 12px rgba(229,72,77,.55)}#ldFilt .ld-fb.act svg *{stroke:#ffd9a8}
+#rcVeil{position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 48%,rgba(40,14,40,.08) 30%,rgba(40,14,40,.42) 72%,rgba(20,6,22,.68) 100%);animation:rvIn .7s cubic-bezier(.2,.8,.2,1) both}
+#rcVeil::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,6,22,.75),rgba(20,6,22,0) 22%,rgba(20,6,22,0) 78%,rgba(20,6,22,.75));animation:rvBars .7s cubic-bezier(.2,.8,.2,1) both}
+#rcVeil::after{content:"";position:absolute;inset:0;background:rgba(160,30,50,.18);animation:rvFlash .9s ease-out both}
+#rcVeil.out{animation:rvOut .45s ease-in both}
+#rcVeil .rv-b{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;color:#fff;animation:rvBan 2.2s ease both;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#rcVeil .rv-b b{display:block;font:800 34px var(--display);letter-spacing:.18em;text-transform:uppercase;color:#ffd9a8}
+#rcVeil .rv-b small{display:block;font:700 13px var(--body,system-ui);letter-spacing:.04em;margin-top:2px}
+@keyframes rvIn{from{opacity:0}to{opacity:1}}@keyframes rvOut{to{opacity:0}}
+@keyframes rvBars{from{transform:scaleY(1.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes rvFlash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+@keyframes rvBan{0%{opacity:0;transform:translate(-50%,-50%) scale(1.25);letter-spacing:.5em}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
+body.rc-def .maplibregl-marker:not(.ld-mk){opacity:.35!important;filter:grayscale(.6)}
+body.rc-def .ld-mk{animation:rvPop .5s .25s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes rvPop{from{transform:scale(0)}to{transform:none}}`;
+  document.head.appendChild(st);
+}
