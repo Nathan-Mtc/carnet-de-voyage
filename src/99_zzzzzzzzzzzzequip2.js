@@ -368,8 +368,13 @@ if (typeof h3Chars === 'function') h3Chars = (orig => function (R, l, who, blk) 
   rcNpcNm = `${N[1]} · ${N[11]}`;
   try { return orig.call(this, R, l, ['npc:' + R.id, ...(who || []).filter(k => !String(k).startsWith('npc:'))], blk); } finally { rcNpcNm = ''; }
 })(h3Chars);
-// v277 · « un peu petit, pas beaucoup d'animation » : l'habitant est 35 % plus grand, se dandine, sautille de joie,
-// et toutes les ~14 s fait un petit tour dans la pièce avant de revenir à son poste.
+// v278 · « une forme sous leurs pieds ; ils oscillent comme sur un bateau ; je veux que leur animation soit en lien avec
+// ce qu'ils font » : plus de trait de sol, plus de roulis. Chacun va d'un poste de travail à l'autre de SA pièce et y
+// fait SON geste : Binette arrose chaque bac en se penchant, Tambouille remue en rythme, Sureau pile (il s'écrase un peu
+// à chaque coup), Fifrelin hoche la tête au rythme de l'aiguille, Plumetis couve en respirant doucement, Astrolabe
+// guette les étoiles et sursaute de joie quand il en voit une. 35 % plus grands.
+const RC_MOVE = { jardin: 'water', cuisine: 'stir', herbo: 'pound', couture: 'sew', forge: 'sew', nurserie: 'brood', observ: 'watch' };
+drawChar = (orig => function (k) { const s = orig.apply(this, arguments); return (k && typeof k === 'object' && RC_ACC[k.sp] && typeof s === 'string') ? s.replace(/<path d="M14 338 C90 322[^>]*\/>/, '') : s; })(drawChar);
 h3Chars = (orig => function (R, l, who, blk) {
   const N = R && RC_NPC[R.id], P = H3P, n0 = P ? P.children.length : 0;
   const r = orig.apply(this, arguments);
@@ -378,21 +383,25 @@ h3Chars = (orig => function (R, l, who, blk) {
     const G = P.children[n0]; if (!G || !G.isGroup) return;
     const sp = G.children.find(c => c.isSprite); if (!sp) return;
     G.scale.setScalar(1.35);
-    const hx = G.position.x, hz = G.position.z, D = [[2.2, 1.2], [-1.6, 1.8], [1.4, -1.6]][(R.id.length) % 3];
-    const ox = Math.max(1.5, Math.min(8.5, hx + D[0])), oz = Math.max(1.5, Math.min(8.5, hz + D[1]));
-    const SW = Math.abs(sp.scale.x), SH = sp.scale.y, y0 = SH / 2 - .06;
+    const A = HM_ACT[R.id] || {}, PL = (typeof A.p === 'function' ? A.p(l) : A.p || []).map(q => [q[0], q[1], q[2] || 0]);
+    const spots = PL.length ? PL : [[G.position.x, G.position.z, 0]], mv = RC_MOVE[R.id] || 'stir';
+    const SW = Math.abs(sp.scale.x), SH = sp.scale.y, y0 = SH / 2 - .06, WORK = 7, WALK = 1.6, CYC = WORK + WALK;
+    const fx = G.children.filter(c => !c.isSprite && c.isGroup);
     h3Anim(t => {
-      const u = (t % 14) / 14, ease = f => f * f * (3 - 2 * f);
-      let x = hx, z = hz, walk = false, dir = 1;
-      if (u > .55 && u < .65) { const f = ease((u - .55) / .1); x = hx + (ox - hx) * f; z = hz + (oz - hz) * f; walk = true; dir = Math.sign((ox - hx) - (oz - hz)) || 1; }
-      else if (u >= .65 && u < .85) { x = ox; z = oz; }
-      else if (u >= .85 && u < .95) { const f = ease((u - .85) / .1); x = ox + (hx - ox) * f; z = oz + (hz - oz) * f; walk = true; dir = -(Math.sign((ox - hx) - (oz - hz)) || 1); }
-      G.position.x = x; G.position.z = z;
-      sp.scale.x = SW * (dir < 0 ? -1 : 1);
-      if (walk) { sp.position.y = y0 + Math.abs(Math.sin(t * 9)) * .22; sp.material.rotation = Math.sin(t * 9) * .08; }
-      else if (u >= .65 && u < .85) { const hop = Math.max(0, Math.sin(t * 5)); sp.position.y = y0 + hop * hop * .45; sp.material.rotation = Math.sin(t * 2.5) * .1; }
-      else { sp.position.y = y0 + Math.abs(Math.sin(t * 3.2)) * .12; sp.material.rotation = Math.sin(t * 1.6) * .09; sp.scale.y = SH * (1 + Math.sin(t * 6.4) * .03); }
-      G.children.forEach(c => { if (!c.isSprite && c.isGroup) c.visible = !walk && !(u >= .65 && u < .85); });
+      const n = spots.length, k = Math.floor(t / CYC) % n, f = (t % CYC);
+      const a = spots[k], b = spots[(k + 1) % n], walking = n > 1 && f > WORK;
+      let x = a[0], z = a[1], h = a[2] || 0;
+      if (walking) { const w = (f - WORK) / WALK, e = w * w * (3 - 2 * w); x = a[0] + (b[0] - a[0]) * e; z = a[1] + (b[1] - a[1]) * e; h = 0; }
+      G.position.set(x, h, z);
+      sp.material.rotation = 0; sp.scale.set(SW, SH, 1); sp.position.y = y0;
+      if (walking) { const d = Math.sign((b[0] - a[0]) - (b[1] - a[1])) || 1; sp.scale.x = SW * (d < 0 ? -1 : 1); sp.position.y = y0 + Math.abs(Math.sin(t * 10)) * .14; }
+      else if (mv === 'water') { const p = Math.max(0, Math.sin(t * 1.8)); sp.material.rotation = -.16 * p; sp.position.y = y0 - .04 * p; }
+      else if (mv === 'stir') { sp.position.y = y0 + Math.abs(Math.sin(t * 6)) * .06; }
+      else if (mv === 'pound') { const p = Math.pow(Math.abs(Math.sin(t * 4)), 6); sp.scale.y = SH * (1 - .07 * p); sp.position.y = y0 - SH * .035 * p; }
+      else if (mv === 'sew') { sp.material.rotation = Math.sin(t * 8) > .6 ? -.05 : 0; sp.position.y = y0 + (Math.sin(t * 8) > .6 ? -.03 : 0); }
+      else if (mv === 'brood') { sp.scale.y = SH * (1 + Math.sin(t * 1.6) * .025); sp.scale.x = SW * (1 - Math.sin(t * 1.6) * .015); }
+      else if (mv === 'watch') { const ph = t % 5, hop = ph < .5 ? Math.sin(ph / .5 * Math.PI) : 0; sp.position.y = y0 + hop * .35; }
+      fx.forEach(c => { c.visible = !walking; });
     });
   });
   return r;
