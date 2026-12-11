@@ -61,7 +61,7 @@ function obCardHTML() {
   const ok = ob$(o[3], false);
   return `<div class="ob-card${ok ? ' ok' : ''}"><div class="ob-top"><span>📒 Prochain objectif</span><em>${n + 1} / ${OB.length}</em></div>
   <b class="ob-t">${ok ? '✅ ' : ''}${o[1]}</b><small class="ob-h">${ok ? 'Accompli ! Récupérez votre récompense.' : o[2]}</small>
-  <div class="ob-bot"><span class="ob-rw">🎁 ${obRwTxt(o[4] || {})}</span>${ok ? '<button class="btn green" data-obclaim="1">Récupérer</button>' : ''}</div>
+  <div class="ob-bot"><span class="ob-rw">${obRwTxt(o[4] || {})}</span>${ok ? '<button class="btn green" data-obclaim="1">Récupérer</button>' : ''}</div>
   <button class="ob-bdg" data-obbadges="1"><span>🏅</span><span><b>Mes badges</b><small>${obBadgeN()} / ${obBadges().length}</small></span><i>›</i></button></div>`;
 }
 let obBadgesHTML = function () {

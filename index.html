@@ -45092,7 +45092,7 @@ function zrHTML(rid) {
     <div class="zr-h"><div><p class="cn-k">Carnet de région</p><h2>${esc(R.name)}</h2></div><button class="ld-x" data-closemodal="1" aria-label="Fermer"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="#4a3528" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
     ${tabs}
     <div class="zr-bar"><span style="width:${Math.round(n / 20 * 100)}%"></span><i style="left:${ZR_OPEN / 20 * 100}%" title="Régions voisines"></i><i style="left:${ZR_NEED / 20 * 100}%" title="Gardien"></i></div>
-    <p class="zr-sum"><b>${n}/20 tampons</b> · ⭐ ${st} pierres d’étoile${r.full ? ` · <b>Connaisseur de ${esc(nm)}</b>` : ''}</p>
+    <p class="zr-sum"><b>${n >= ZR_NEED ? '👑 Gardien prêt' : `${n}/${ZR_NEED} tampons pour le gardien`}</b> · ${n}/20 en tout · ⭐ ${st} pierres d’étoile${r.full ? ` · <b>Connaisseur de ${esc(nm)}</b>` : ''}</p>
     <p class="zr-gd">${n >= ZR_OPEN ? `🗺️ ${ZR_OPEN} tampons : les régions voisines s’ouvrent dès que vous êtes Habitué de ${esc(nm)}.` : `🗺️ Pour ouvrir les régions voisines : ${ZR_OPEN} tampons (encore ${ZR_OPEN - n}) et être Habitué de ${esc(nm)}.`}</p>
     <p class="zr-gd">${n >= ZR_NEED ? `👑 Le gardien de la frontière vous attend : touchez un passage de ${esc(nm)} sur la carte.` : `👑 Le gardien de la frontière ne reçoit que les vrais connaisseurs : ${ZR_NEED} tampons de ${esc(nm)} (encore ${ZR_NEED - n}).`}</p>
     ${th}
@@ -45114,7 +45114,7 @@ document.addEventListener('click', ev => {
 if (typeof QM_HTML !== 'undefined' && QM_HTML.hist) QM_HTML.hist = (orig => function () {
   const h = orig.apply(this, arguments);
   const ids = zrOpenIds(); if (!ids.length) return h;
-  const card = `<div class="zr-q"><p class="cn-k">Carnets de région</p>${ids.map(id => { const n = zrCount(id); return `<button class="zr-qb" data-zropen="${id}"><span>📒</span><b>${esc(RG[id].short || RG[id].name)}</b><small>${n}/20 tampons${n >= ZR_NEED ? ' · 👑 gardien prêt' : ''}</small><i>›</i></button>`; }).join('')}</div>`;
+  const card = `<div class="zr-q"><p class="cn-k">Carnets de région</p>${ids.map(id => { const n = zrCount(id); return `<button class="zr-qb" data-zropen="${id}"><span>📒</span><b>${esc(RG[id].short || RG[id].name)}</b><small>${n >= ZR_NEED ? '👑 gardien prêt' : `${n}/${ZR_NEED} tampons pour le gardien`}</small><i>›</i></button>`; }).join('')}</div>`;
   return h.replace('</div>', '</div>' + card); // juste après « Le but »
 })(QM_HTML.hist);
 zr$(() => { akGo.zr = () => { zr$(() => csCloseModal()); zrPage(); }; });
@@ -48518,7 +48518,7 @@ function obCardHTML() {
   const ok = ob$(o[3], false);
   return `<div class="ob-card${ok ? ' ok' : ''}"><div class="ob-top"><span>📒 Prochain objectif</span><em>${n + 1} / ${OB.length}</em></div>
   <b class="ob-t">${ok ? '✅ ' : ''}${o[1]}</b><small class="ob-h">${ok ? 'Accompli ! Récupérez votre récompense.' : o[2]}</small>
-  <div class="ob-bot"><span class="ob-rw">🎁 ${obRwTxt(o[4] || {})}</span>${ok ? '<button class="btn green" data-obclaim="1">Récupérer</button>' : ''}</div>
+  <div class="ob-bot"><span class="ob-rw">${obRwTxt(o[4] || {})}</span>${ok ? '<button class="btn green" data-obclaim="1">Récupérer</button>' : ''}</div>
   <button class="ob-bdg" data-obbadges="1"><span>🏅</span><span><b>Mes badges</b><small>${obBadgeN()} / ${obBadges().length}</small></span><i>›</i></button></div>`;
 }
 let obBadgesHTML = function () {
@@ -49602,6 +49602,52 @@ rcx$(() => zfBtn());
 .mbox>.btn.big.wide[data-closemodal]{padding:10px 14px;font-size:17px}`;
   document.head.appendChild(st);
 }
+
+// v283 · « Relire le carnet 1 2 : je comprends pas » → le carnet d'Augustine est lié aux badges.
+// • Plus d'histoire-guide en parallèle de l'Objectif : plus de bandeau « Chapitre N » sur la carte ni dans le conseil du bas,
+//   plus de « Relire le carnet » dans l'onglet Objectif.
+// • Ses pages se débloquent avec les badges (page 1 tout de suite, la dernière au 42e badge) et se lisent dans le grand voyage.
+const AK_AT = [0, 1, 4, 10, 20, 42];
+// les pages réécrites pour le jeu d'aujourd'hui (gardiens, badges, habits, familiers)
+rcx$(() => [
+  ['Le carnet au grenier', 'Si tu lis ces lignes, c’est que tu as trouvé mon carnet. Je m’appelle Augustine. Toute ma vie, j’ai suivi les familiers sauvages à travers le monde. Dans chaque région, un gardien veille sur les passages : il m’a fallu les convaincre un par un. Je suis repartie pour un dernier voyage… Si je ne suis pas revenue, suis mes traces. Commence près de chez toi.'],
+  ['Le premier badge', 'Ton premier badge ! Moi aussi, j’ai tremblé devant mon premier gardien. Garde-le précieusement : c’est la preuve que la région t’a accepté. Maintenant, regarde plus loin. Chaque région voisine a ses familiers, ses spécialités… et son gardien.'],
+  ['Les habits du voyage', 'J’ai vite compris qu’on ne va pas loin avec les habits de chez soi. Dans chaque région, j’ai cousu de quoi affronter la suivante, avec ce que j’y trouvais. Mon écharpe de Bourgogne m’a suivie jusqu’en Laponie.'],
+  ['Les compagnons du bout du chemin', 'Plus je m’éloignais, plus les familiers étaient étranges et forts. Certains ne vivent que derrière les gardiens les plus lointains. Ne laisse personne derrière : chaque compagnon a son terrain, et un jour, c’est lui qui t’ouvrira la route.'],
+  ['La moitié du monde', 'Si tu lis cette page, tu as fait la moitié du chemin. C’est là que j’ai failli abandonner, perdue au milieu d’un désert. Une petite bête de sable m’a guidée jusqu’à l’eau. Depuis, je sais que le monde prend soin de ceux qui le parcourent avec respect.'],
+  ['Au bout du monde', 'Tu as réuni tous les badges. Tu sais maintenant ce que j’ai compris en arrivant ici : le bout du monde n’est pas un endroit. Ce sont toutes les bêtes, tous les gens, tous les chemins rencontrés en route. Je t’attends près du feu. Raconte-moi tout.'],
+].forEach(([nm, page], i) => { if (AK_CH[i]) { AK_CH[i].nm = nm; AK_CH[i].page = page; } }));
+const akPgOpen = () => { const b = rcx$(() => obBadgeN(), 0) || 0; return AK_CH.map((c, i) => i).filter(i => b >= (AK_AT[i] != null ? AK_AT[i] : 42)).map(i => i + 1); };
+if (typeof csStory === 'function') csStory = () => null;
+cmGoal = (orig => function () { const r = orig.apply(this, arguments); rcx$(() => { const g = document.getElementById('cmGoal'); if (g) { g.querySelectorAll('.cn-ln').forEach(e => e.remove()); g.hidden = true; } }); return r; })(cmGoal);
+rtPagesHTML = () => '';
+toast = (orig => function (msg) { if (typeof msg === 'string' && /Chapitre \d+ terminé/.test(msg)) return; return orig.apply(this, arguments); })(toast);
+const akCarnetHTML = () => {
+  const L = akPgOpen(), s = akSt(), N = AK_CH.length, nx = L.length < N ? L.length : -1;
+  const need = nx >= 0 ? AK_AT[nx] - (rcx$(() => obBadgeN(), 0) || 0) : 0;
+  return `<div class="ak-row"><span class="ak-t">📔 Carnet d’Augustine</span><div class="ak-pgs">${L.map(i => `<button class="ak-pg${s.read && s.read[i] ? '' : ' new'}" data-cnpage="${i}" aria-label="Page ${i}">${i}</button>`).join('')}${nx >= 0 ? `<span class="ak-lock">🔒 ${need > 1 ? `encore ${need} badges` : 'au prochain badge'}</span>` : '<span class="ak-lock">complet !</span>'}</div></div>`;
+};
+gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return rcx$(() => { const T = document.createElement('div'); T.innerHTML = h; const x = T.querySelector('.rc-loopx'); const at = x || T.querySelector('.rc-tl'); if (at) at.insertAdjacentHTML('afterend', akCarnetHTML()); return T.innerHTML; }, h);
+})(gvHTML);
+// une page débloquée par un badge : on le dit
+setInterval(() => rcx$(() => { if (typeof S === 'undefined' || !S) return; const s = akSt(), n = akPgOpen().length; if (s.pgN == null) { s.pgN = n; return; } if (n > s.pgN) { s.pgN = n; save(); toast(`📔 Nouvelle page du carnet d’Augustine ! À lire dans Quêtes › Le voyage.`); } }), 3000);
+{
+  const st = document.createElement('style');
+  st.textContent = `.ob-bot{flex-wrap:wrap}.ob-bot .ob-rw{order:1}.ob-bot .btn{order:2}.ob-bot .rc-use{order:3;flex-basis:100%}
+.ak-row{display:flex;align-items:center;gap:8px;margin:2px 0 6px;padding:6px 10px;border-radius:14px;background:#fff6dc;border:2px solid #ecd9a8}
+.ak-t{font:800 13px var(--display);color:var(--ink,#4a3528)}.ak-t{flex:none}.ak-pgs{display:flex;align-items:center;gap:5px;flex:1;min-width:0;flex-wrap:nowrap;justify-content:flex-end}
+.ak-pg{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid #c9a86a;background:#fffaf0;font:800 13px var(--display);color:var(--ink,#4a3528);padding:0;min-height:0!important;position:relative}
+.ak-pg.new{background:#ffd23f;border-color:#4a3528}.ak-pg.new::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:#e5484d;border:1.5px solid #fff}
+.ak-lock{font-size:11.5px;color:var(--ink2,#7a6250);white-space:nowrap}
+.mo-tn b{font-size:10px!important;padding:1px 4px!important}.mo-tn{max-width:24%!important}`;
+  document.head.appendChild(st);
+}
+// l'ancienne histoire-guide ne propose plus d'étape (plus de carte « Chapitre N » en bas de la carte)
+akStep = () => null;
+rcx$(() => { if (typeof S !== 'undefined' && S && S.cn) S.cn.newPage = 0; });
+setInterval(() => rcx$(() => { if (S && S.cn && S.cn.newPage) S.cn.newPage = 0; }), 2000);
 
 })();
 </script>

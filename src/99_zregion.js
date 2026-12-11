@@ -129,7 +129,7 @@ function zrHTML(rid) {
     <div class="zr-h"><div><p class="cn-k">Carnet de région</p><h2>${esc(R.name)}</h2></div><button class="ld-x" data-closemodal="1" aria-label="Fermer"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="#4a3528" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
     ${tabs}
     <div class="zr-bar"><span style="width:${Math.round(n / 20 * 100)}%"></span><i style="left:${ZR_OPEN / 20 * 100}%" title="Régions voisines"></i><i style="left:${ZR_NEED / 20 * 100}%" title="Gardien"></i></div>
-    <p class="zr-sum"><b>${n}/20 tampons</b> · ⭐ ${st} pierres d’étoile${r.full ? ` · <b>Connaisseur de ${esc(nm)}</b>` : ''}</p>
+    <p class="zr-sum"><b>${n >= ZR_NEED ? '👑 Gardien prêt' : `${n}/${ZR_NEED} tampons pour le gardien`}</b> · ${n}/20 en tout · ⭐ ${st} pierres d’étoile${r.full ? ` · <b>Connaisseur de ${esc(nm)}</b>` : ''}</p>
     <p class="zr-gd">${n >= ZR_OPEN ? `🗺️ ${ZR_OPEN} tampons : les régions voisines s’ouvrent dès que vous êtes Habitué de ${esc(nm)}.` : `🗺️ Pour ouvrir les régions voisines : ${ZR_OPEN} tampons (encore ${ZR_OPEN - n}) et être Habitué de ${esc(nm)}.`}</p>
     <p class="zr-gd">${n >= ZR_NEED ? `👑 Le gardien de la frontière vous attend : touchez un passage de ${esc(nm)} sur la carte.` : `👑 Le gardien de la frontière ne reçoit que les vrais connaisseurs : ${ZR_NEED} tampons de ${esc(nm)} (encore ${ZR_NEED - n}).`}</p>
     ${th}
@@ -151,7 +151,7 @@ document.addEventListener('click', ev => {
 if (typeof QM_HTML !== 'undefined' && QM_HTML.hist) QM_HTML.hist = (orig => function () {
   const h = orig.apply(this, arguments);
   const ids = zrOpenIds(); if (!ids.length) return h;
-  const card = `<div class="zr-q"><p class="cn-k">Carnets de région</p>${ids.map(id => { const n = zrCount(id); return `<button class="zr-qb" data-zropen="${id}"><span>📒</span><b>${esc(RG[id].short || RG[id].name)}</b><small>${n}/20 tampons${n >= ZR_NEED ? ' · 👑 gardien prêt' : ''}</small><i>›</i></button>`; }).join('')}</div>`;
+  const card = `<div class="zr-q"><p class="cn-k">Carnets de région</p>${ids.map(id => { const n = zrCount(id); return `<button class="zr-qb" data-zropen="${id}"><span>📒</span><b>${esc(RG[id].short || RG[id].name)}</b><small>${n >= ZR_NEED ? '👑 gardien prêt' : `${n}/${ZR_NEED} tampons pour le gardien`}</small><i>›</i></button>`; }).join('')}</div>`;
   return h.replace('</div>', '</div>' + card); // juste après « Le but »
 })(QM_HTML.hist);
 zr$(() => { akGo.zr = () => { zr$(() => csCloseModal()); zrPage(); }; });
