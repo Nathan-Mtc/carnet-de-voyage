@@ -94,7 +94,7 @@ zrHTML = (orig => function () { return String(orig.apply(this, arguments)).repla
 // le gardien trop fort : des raccourcis pour devenir plus fort
 moGuardHTML = (orig => function (cur) {
   const h = orig.apply(this, arguments);
-  return /mo-vd (mid|ko)/.test(h) ? h.replace(/(<p class="mo-vd (?:mid|ko)">[^<]*<\/p>)/, `$1<div class="rc-go"><button class="btn cream sm" data-rcgo="atelier">👕 Fabriquer un habit</button><button class="btn cream sm" data-rcgo="boutique">🛍️ Acheter un habit</button></div>`) : h;
+  return /mo-vd (mid|ko)/.test(h) ? h.replace(/(<p class="mo-vd (?:mid|ko)">[^<]*<\/p>)/, `$1<div class="rc-go"><button class="btn cream sm" data-rcgo="atelier">⬆️ Améliorer l’équipement</button></div>`) : h;
 })(moGuardHTML);
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-rcgo]'); if (!b) return; ev.stopPropagation();
@@ -543,4 +543,61 @@ function h3NpcMove(R, l, G, sp, SW, SH, fxg) {
     sp.position.y = y0 - SH * (1 - (m.sy || 1)) / 2 + (m.dy || 0);
     G.position.set(x + Math.abs(m.ox || 0) * dir, h, z + (m.oy || 0)); // ox : se pencher vers le meuble
   });
+}
+
+// v281 · « la carte Rhône-Alpes est trop grande » ; « une boucle en haut à droite : explorer, apprivoiser, combattre… ».
+// • « Où vous êtes » tient sur une ligne : icône, nom, barre de tampons, bouton Carnet.
+// • La boucle du jeu en haut à droite du titre : 🧭 Explorer → 🤝 Apprivoiser → 👕 S'équiper → ⚔️ Gardien → on recommence
+//   dans la région suivante. L'étape où vous en êtes est allumée ; un appui l'explique en une ligne par étape.
+const RC_LOOP = [['🧭', 'Explorer', 'voyager et remplir le carnet de tampons'], ['🤝', 'Apprivoiser', 'gagner des familiers en chemin'], ['👕', 'S’équiper', 'des habits pour plus de stats'], ['⚔️', 'Gardien', 'le battre donne le badge et ouvre la suite']];
+let rcLoopOpen = false;
+const rcLoopSvg = cur => {
+  const P = [[38, 11], [65, 38], [38, 65], [11, 38]];
+  return `<svg viewBox="-4 -4 84 84" aria-hidden="true"><circle cx="38" cy="38" r="27" fill="none" stroke="#c9b8e8" stroke-width="3" stroke-dasharray="5 5"/>
+  ${[[52, 14, 60, 22], [62, 52, 54, 60], [24, 62, 16, 54], [14, 24, 22, 16]].map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="#7a6cc4" stroke-width="2.5" stroke-linecap="round" marker-end="url(#rcar)"/>`).join('')}
+  <defs><marker id="rcar" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L6 3 L0 6z" fill="#7a6cc4"/></marker></defs>
+  ${P.map(([x, y], i) => { const on = cur.includes(i); return `<circle cx="${x}" cy="${y}" r="${on ? 12.5 : 11}" fill="${on ? '#ffd23f' : '#fff'}" stroke="${on ? '#4a3528' : '#b3a3dc'}" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="${on ? 14 : 12}">${RC_LOOP[i][0]}</text>`; }).join('')}</svg>`;
+};
+const rcLoopX = cur => `<div class="rc-loopx"${rcLoopOpen ? '' : ' hidden'}>${RC_LOOP.map((L, i) => `<p class="${cur.includes(i) ? 'on' : ''}"><i>${L[0]}</i><b>${L[1]}</b> : ${L[2]}${cur.includes(i) ? ' <em>· en ce moment</em>' : ''}</p>`).join('')}<small>Puis on recommence dans la région suivante, plus loin et plus fort.</small></div>`;
+gvHTML = (orig => function () {
+  const h = orig.apply(this, arguments);
+  return rcx$(() => {
+    const T = document.createElement('div'); T.innerHTML = h;
+    // l'étape de la boucle
+    const gd = T.querySelector('.mo-gd2, .mo-gd'), won = gd && gd.classList.contains('won');
+    const fight = T.querySelector('[data-gd^="rg:"]'), weak = T.querySelector('.mo-vd.ko, .mo-vd.mid');
+    const cur = won ? [0, 1] : fight ? (weak ? [2] : [3]) : [0, 1]; // en explorant, on apprivoise en chemin
+    const ti = T.querySelector('.mo-title');
+    if (ti) ti.outerHTML = `<div class="rc-tl"><div class="mo-title">${ti.innerHTML}</div><button class="rc-loop" data-rcloop="1" aria-label="La boucle du jeu">${rcLoopSvg(cur)}<span>${cur.map(i => RC_LOOP[i][1]).join(' · ')}</span></button></div>${rcLoopX(cur)}`;
+    // « où vous êtes » sur une ligne
+    const he = T.querySelector('.mo-here');
+    if (he) {
+      const ic = (he.querySelector('.mo-ic') || {}).innerHTML || '', nm = (he.querySelector('b') || {}).textContent || '';
+      const w = ((he.querySelector('.mo-tb i') || {}).style || {}).width || '0%', tp = [...he.querySelectorAll('small')].map(x => x.textContent).find(x => /tampon/.test(x)) || '';
+      const z = (he.querySelector('[data-zropen]') || { dataset: {} }).dataset.zropen || '';
+      he.outerHTML = `<div class="rc-here"><span class="rc-hi">${ic}</span><div><b>${esc(nm)}</b><span class="mo-tb"><i style="width:${w}"></i></span><small>${esc(tp.replace(/ du carnet/, ''))}</small></div><button class="btn cream sm" data-zropen="${esc(z)}">Carnet ›</button></div>`;
+    }
+    return T.innerHTML;
+  }, h);
+})(gvHTML);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-rcloop]'); if (!b) return; ev.stopPropagation(); ev.preventDefault();
+  rcLoopOpen = !rcLoopOpen; const x = document.querySelector('.rc-loopx'); if (x) x.hidden = !rcLoopOpen;
+}, true);
+{
+  const st = document.createElement('style');
+  st.textContent = `.md-pitch.qm-voyage{display:none!important}
+.rc-tl{display:flex;align-items:center;gap:8px}.rc-tl .mo-title{flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}.rc-tl .mo-title h2{font-size:18px;white-space:nowrap}
+.rc-loop{flex:none;display:flex;flex-direction:column;align-items:center;gap:0;background:none;border:0;padding:0;cursor:pointer;min-height:0!important}
+.rc-loop svg{width:78px;height:78px;display:block}.rc-loop span{font:800 10.5px var(--display);color:#5a4fc4;margin-top:-2px}
+.rc-loopx{margin:4px 0 6px;padding:8px 11px;border-radius:14px;background:#f1eefe;border:2px solid #c9b8e8}
+.rc-loopx p{margin:0 0 4px;font-size:12.5px;line-height:1.35;color:var(--ink2,#7a6250)}.rc-loopx p i{font-style:normal;margin-right:4px}
+.rc-loopx p b{color:var(--ink,#4a3528);font:800 13px var(--display)}.rc-loopx p.on{color:var(--ink,#4a3528)}.rc-loopx p em{font-style:normal;font:800 11px var(--display);color:#5a4fc4}
+.rc-loopx small{font-size:11.5px;color:#8a7a9a}
+.rc-here{display:flex;align-items:center;gap:10px;border-radius:16px;padding:7px 10px;border:2.5px solid #e6a23c;background:#fff6dc}
+.rc-here .rc-hi{width:38px;height:38px;flex:none;border-radius:50%;background:#fff;border:2px solid var(--ink,#4a3528);display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden}
+.rc-here .rc-hi img,.rc-here .rc-hi svg{width:26px;height:26px}
+.rc-here>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.rc-here b{font:800 15px var(--display);line-height:1.1}.rc-here small{font-size:11.5px;color:var(--ink2)}
+.rc-here .mo-tb{margin-top:3px;height:7px}.rc-here .btn{flex:none;white-space:nowrap}`;
+  document.head.appendChild(st);
 }
