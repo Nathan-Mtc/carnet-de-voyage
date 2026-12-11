@@ -49250,14 +49250,9 @@ hmWorkHTML = function (R) {
 };
 // on le voit travailler DANS la pièce (sur le dessin)
 window.__rcArt = id => RC_ART[id];
-const rcStage = () => rcx$(() => {
-  const st = document.querySelector('#panelBody .hm-stage'); if (!st) return;
-  const id = typeof hmRoom !== 'undefined' ? hmRoom : ''; const art = RC_ART[id === 'forge' ? 'couture' : id];
-  let n = st.querySelector('.rc-npc'); if (!art) { if (n) n.remove(); return; }
-  if (!n || n.dataset.r !== id) { if (n) n.remove(); st.insertAdjacentHTML('beforeend', `<div class="rc-npc" data-r="${id}" title="${esc((RC_NEW[id] || [''])[0])}">${art}</div>`); }
-});
-renderPanel = (orig => function () { const r = orig.apply(this, arguments); setTimeout(rcStage, 30); return r; })(renderPanel);
-setInterval(() => { if (!document.hidden) rcStage(); }, 1500);
+window.__rcNpc = id => rcNpcSvg(id);
+// (v276 : l'habitant n'est plus collé en 2D par-dessus la pièce : il est placé DANS la scène, à la place des anciens artisans)
+
 (() => { const st = document.createElement('style'); st.textContent = `
 .rc-npc{position:absolute;right:6px;bottom:4px;width:104px;height:104px;z-index:3;pointer-events:none;animation:rcBob 2.6s ease-in-out infinite;filter:drop-shadow(0 3px 2px rgba(0,0,0,.15))}
 .rc-npc svg,.rc-keep svg{width:100%;height:100%;overflow:visible}
@@ -49272,6 +49267,80 @@ setInterval(() => { if (!document.hidden) rcStage(); }, 1500);
 .rc-egg{transform-origin:88px 104px;animation:rcEgg 1.8s ease-in-out infinite}@keyframes rcEgg{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-10deg)}80%{transform:rotate(10deg)}90%{transform:rotate(-6deg)}}
 .rc-star{animation:rcTw 1.6s ease-in-out infinite}.rc-star.s2{animation-delay:.5s}.rc-star.s3{animation-delay:1s}@keyframes rcTw{50%{opacity:.2}}
 `; document.head.appendChild(st); })();
+
+// ---------- v276 · les habitants, dessinés comme tous les familiers et placés à la place des anciens artisans ----------
+// Le joueur : « c'est bugué en bas à gauche au lieu de prendre l'ancienne place des familiers ; et ce n'est même pas la
+// même patte graphique ». → six espèces NOUVELLES dessinées avec le même moteur que les familiers (drawChar), et chacune
+// travaille DANS la scène 3D, à l'emplacement et avec le geste qu'avaient les artisans (arroser, remuer, coudre…).
+const RC_NPC = {
+  jardin: ['binette', 'Binette', 'un wombat jardinier', 'm', 'rond', null, 'quokka', ['#9a7452', '#5e4430', '#e6d2b6'], 'uni', { torso: 'round' }, {}, 'jardinier'],
+  cuisine: ['tambouille', 'Tambouille', 'un ornithorynque cuisinier', 'm', null, 'castor', 'gbec', ['#7d5a44', '#3e2c22', '#cfb79c'], 'uni', { torso: 'round' }, {}, 'cuisinier'],
+  herbo: ['sureau', 'Sureau', 'un tamanoir herboriste', 'm', 'souris', 'raton', 'lezard', ['#9a968c', '#2e2c2a', '#f1ece0'], 'rayures', {}, {}, 'herboriste'],
+  couture: ['fifrelin', 'Fifrelin', 'un pangolin couturier', 'm', 'rond', 'lezard', 'chat', ['#c98f5e', '#7a4c26', '#f2d2b0'], 'taches', { torso: 'round' }, {}, 'couturier-forgeron'],
+  nurserie: ['plumetis', 'Plumetis', 'une poule soie', 'b', 'huppe', 'oiseau', 'bec', ['#fbf8f2', '#e3dccf', '#ffffff'], 'uni', {}, { beak: '#f2a33a' }, 'couveuse'],
+  observ: ['astrolabe', 'Astrolabe', 'un tarsier astronome', 'm', 'chauve', 'raton', 'chat', ['#c8a27c', '#8a6440', '#efdcc4'], 'uni', { iris: '#6b3f1f' }, {}, 'astronome'],
+};
+RC_NPC.forge = RC_NPC.couture;
+rcx$(() => Object.values(RC_NPC).forEach(([id, nm, art, body, ears, tail, snout, col, pat, shp, x]) => {
+  if (SPECIES[id]) return;
+  const shape = (body === 'b' ? faBird : faMam)(Object.assign({ iris: '#2e2420' }, shp || {}));
+  const S0 = SPECIES[id] = { name: nm, habitat: 'Le Foyer', shape, parts: { ears, tail, snout, mask: null, arms: body === 'b' ? 'flipper' : 'arm', hands: body === 'b' ? 'flipper' : 'paw' }, graft: [], graftNames: {}, palettes: [PAL('naturel', 'Naturel', 0, col[0], col[1], col[2], Object.assign({ pat }, x && Object.keys(x).length ? { x } : {}))], patterns: ALL_PATS };
+  S0.id = id; S0.traits = {}; const p = S0.palettes[0];
+  S0.defGenes = { pal: p.id, base: p.base, accent: p.accent, belly: p.belly, pattern: pat || 'uni', patCol: mixHex(p.base, p.accent, 0.55), eye: 'def', special: 'none' };
+}));
+// leurs accessoires (sur la tête : suivent la tête ; devant : l'outil du métier)
+const RC_ACC = (() => {
+  const L = '#4a3528', T = 76;
+  return {
+    binette: { h: `<ellipse cx="160" cy="${T + 10}" rx="74" ry="14" fill="#f2cf6b" stroke="${L}" stroke-width="3"/><path d="M118 ${T + 8} q4 -34 42 -36 q38 2 42 36z" fill="#f2cf6b" stroke="${L}" stroke-width="3"/><path d="M120 ${T} h80" stroke="#e07a5f" stroke-width="8"/>`,
+      f: `<g transform="translate(196 236)"><path d="M0 0 h40 l-4 34 h-32z" fill="#7fb6d6" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><path d="M40 8 l20 -14" stroke="${L}" stroke-width="5" stroke-linecap="round"/><path d="M40 8 l20 -14" stroke="#7fb6d6" stroke-width="2.5" stroke-linecap="round"/><path d="M0 6 q-14 8 0 18" fill="none" stroke="${L}" stroke-width="3"/></g>` },
+    tambouille: { h: `<path d="M120 ${T + 12} q-14 -36 14 -38 q6 -22 26 -12 q20 -10 26 12 q28 2 14 38z" fill="#fff" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><path d="M122 ${T + 6} h76" stroke="${L}" stroke-width="3"/>`,
+      f: `<g transform="translate(110 244)"><path d="M0 0 h100 v26 q0 14 -14 14 h-72 q-14 0 -14 -14z" fill="#6b7d8c" stroke="${L}" stroke-width="3"/><path d="M-6 0 h112" stroke="${L}" stroke-width="4" stroke-linecap="round"/><path d="M70 2 l18 -34" stroke="#c9a06a" stroke-width="6" stroke-linecap="round"/></g>` },
+    sureau: { h: `<path d="M150 ${T - 2} q8 -24 26 -18" fill="none" stroke="#6aa84f" stroke-width="5" stroke-linecap="round"/><ellipse cx="178" cy="${T - 20}" rx="12" ry="7" fill="#8bc34a" stroke="${L}" stroke-width="2.5" transform="rotate(-20 178 ${T - 20})"/>`,
+      f: `<g transform="translate(184 246)"><path d="M0 0 h50 q-4 30 -25 30 q-21 0 -25 -30z" fill="#d9c7a8" stroke="${L}" stroke-width="3"/><path d="M8 2 q6 -8 12 0 q6 -8 12 0 q6 -8 12 0" fill="#7cb342" stroke="${L}" stroke-width="2"/><path d="M30 2 l12 -30" stroke="#a87a50" stroke-width="8" stroke-linecap="round"/></g>` },
+    fifrelin: { h: `<path d="M132 ${T + 14} q28 -16 56 0" fill="none" stroke="#e57373" stroke-width="6" stroke-linecap="round"/><circle cx="196" cy="${T + 10}" r="7" fill="#c9c2b8" stroke="${L}" stroke-width="2"/>`,
+      f: `<g transform="translate(112 248)"><rect x="0" y="6" width="26" height="22" rx="4" fill="#e57373" stroke="${L}" stroke-width="3"/><path d="M-2 6 h30 M-2 28 h30" stroke="#a87a50" stroke-width="5" stroke-linecap="round"/><path d="M60 30 h44 l-8 10 h-28z" fill="#5b6470" stroke="${L}" stroke-width="3"/><path d="M56 22 h52 q-2 8 -10 8 h-34 q-8 0 -8 -8z" fill="#7a8592" stroke="${L}" stroke-width="3"/><path d="M90 0 l-14 18" stroke="#a87a50" stroke-width="5" stroke-linecap="round"/><rect x="84" y="-8" width="18" height="10" rx="2" fill="#6b7d8c" stroke="${L}" stroke-width="2.5" transform="rotate(-36 93 -3)"/></g>` },
+    plumetis: { h: `<circle cx="160" cy="${T - 6}" r="16" fill="#fff" stroke="${L}" stroke-width="2.5"/><circle cx="146" cy="${T + 2}" r="11" fill="#fff" stroke="${L}" stroke-width="2.5"/><circle cx="174" cy="${T + 2}" r="11" fill="#fff" stroke="${L}" stroke-width="2.5"/>`,
+      f: `<g transform="translate(110 262)"><path d="M0 10 q50 22 100 0 q-2 -14 -50 -14 q-48 0 -50 14z" fill="#c9a06a" stroke="${L}" stroke-width="3"/><ellipse cx="76" cy="0" rx="12" ry="15" fill="#fff6e8" stroke="${L}" stroke-width="3"/></g>` },
+    astrolabe: { h: `<path d="M128 ${T + 10} l32 -30 l32 30z" fill="#3d5a80" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><path d="M152 ${T - 6} l3 6 6 1 -5 4 2 6 -6 -3 -6 3 2 -6 -5 -4 6 -1z" fill="#ffd23f"/>`,
+      f: `<g transform="translate(186 214) rotate(-30)"><rect x="0" y="0" width="70" height="16" rx="6" fill="#3d5a80" stroke="${L}" stroke-width="3"/><circle cx="72" cy="8" r="10" fill="#98c1d9" stroke="${L}" stroke-width="3"/></g>` },
+  };
+})();
+drawChar = (orig => function (k) {
+  const s = orig.apply(this, arguments);
+  const sp = k && typeof k === 'object' ? k.sp : null, A = sp && RC_ACC[sp];
+  if (!A || typeof s !== 'string') return s;
+  let r = A.h ? s.replace('<g class="perch"></g>', `<g class="perch">${A.h}</g>`) : s;
+  return A.f ? r.replace(/<\/svg>\s*$/, `${A.f}</svg>`) : r;
+})(drawChar);
+const rcNpcSvg = room => { const N = RC_NPC[room]; return N ? rcx$(() => drawChar({ sp: N[0] }, null, 'content', 'npc' + N[0] + uidGen()), '') : ''; };
+// carte « Tient la pièce » : le vrai dessin
+hmWorkHTML = function (R) {
+  const N = R && RC_NPC[R.id]; if (!N) return '';
+  const K = RC_NEW[R.id] || [];
+  return `<div class="rc-keep"><span>${rcNpcSvg(R.id)}</span><div><small>Tient la pièce</small><b>${esc(N[1])}, ${esc(N[2])}</b><em>${esc(K[1] || '')}</em></div></div>`;
+};
+// dans la scène 3D : à la place des artisans
+let rcNpcNm = '';
+if (typeof h3Portrait === 'function') h3Portrait = (orig => function (k, mood) {
+  if (typeof k === 'string' && k.startsWith('npc:')) {
+    const key = k + mood; if (h3Por[key]) return h3Por[key];
+    const N = RC_NPC[k.slice(4)], c = document.createElement('canvas'); c.width = 320; c.height = 350;
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; h3Por[key] = t;
+    const svg = rcx$(() => drawChar({ sp: N[0] }, null, mood || 'content', 'n3' + N[0]).replace('<svg ', '<svg width="320" height="350" '), '');
+    const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 320, 350); t.needsUpdate = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return t;
+  }
+  return orig.apply(this, arguments);
+})(h3Portrait);
+if (typeof h3TagSprite === 'function') h3TagSprite = (orig => function (txt) {
+  const a = [...arguments]; if (rcNpcNm && typeof txt === 'string' && /^ · sans poste$/.test(txt)) a[0] = rcNpcNm; return orig.apply(this, a);
+})(h3TagSprite);
+if (typeof h3Chars === 'function') h3Chars = (orig => function (R, l, who, blk) {
+  const N = R && RC_NPC[R.id]; if (!N) return orig.apply(this, arguments);
+  rcNpcNm = `${N[1]} · ${N[11]}`;
+  try { return orig.call(this, R, l, ['npc:' + R.id, ...(who || []).filter(k => !String(k).startsWith('npc:'))], blk); } finally { rcNpcNm = ''; }
+})(h3Chars);
 
 })();
 </script>
