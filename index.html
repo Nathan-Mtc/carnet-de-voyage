@@ -49307,12 +49307,13 @@ const RC_ACC = (() => {
       f: `<g transform="translate(186 214) rotate(-30)"><rect x="0" y="0" width="70" height="16" rx="6" fill="#3d5a80" stroke="${L}" stroke-width="3"/><circle cx="72" cy="8" r="10" fill="#98c1d9" stroke="${L}" stroke-width="3"/></g>` },
   };
 })();
+let rcNoF = 0; // v280 : dans la scène 3D, l'objet tenu est un vrai objet 3D animé : on ne le dessine pas en plus
 drawChar = (orig => function (k) {
   const s = orig.apply(this, arguments);
   const sp = k && typeof k === 'object' ? k.sp : null, A = sp && RC_ACC[sp];
   if (!A || typeof s !== 'string') return s;
   let r = A.h ? s.replace('<g class="perch"></g>', `<g class="perch">${A.h}</g>`) : s;
-  return A.f ? r.replace(/<\/svg>\s*$/, `${A.f}</svg>`) : r;
+  return A.f && !rcNoF ? r.replace(/<\/svg>\s*$/, `${A.f}</svg>`) : r;
 })(drawChar);
 const rcNpcSvg = room => { const N = RC_NPC[room]; return N ? rcx$(() => drawChar({ sp: N[0] }, null, 'content', 'npc' + N[0] + uidGen()), '') : ''; };
 // carte « Tient la pièce » : le vrai dessin
@@ -49328,7 +49329,7 @@ if (typeof h3Portrait === 'function') h3Portrait = (orig => function (k, mood) {
     const key = k + mood; if (h3Por[key]) return h3Por[key];
     const N = RC_NPC[k.slice(4)], c = document.createElement('canvas'); c.width = 320; c.height = 350;
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; h3Por[key] = t;
-    const svg = rcx$(() => drawChar({ sp: N[0] }, null, mood || 'content', 'n3' + N[0]).replace('<svg ', '<svg width="320" height="350" '), '');
+    rcNoF = 1; const svg = rcx$(() => drawChar({ sp: N[0] }, null, mood || 'content', 'n3' + N[0]).replace('<svg ', '<svg width="320" height="350" '), ''); rcNoF = 0;
     const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 320, 350); t.needsUpdate = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     return t;
   }
@@ -49349,26 +49350,172 @@ if (typeof h3Chars === 'function') h3Chars = (orig => function (R, l, who, blk) 
 // guette les étoiles et sursaute de joie quand il en voit une. 35 % plus grands.
 const RC_MOVE = { jardin: 'water', cuisine: 'stir', herbo: 'pound', couture: 'sew', forge: 'sew', nurserie: 'brood', observ: 'watch' };
 drawChar = (orig => function (k) { const s = orig.apply(this, arguments); return (k && typeof k === 'object' && RC_ACC[k.sp] && typeof s === 'string') ? s.replace(/<path d="M14 338 C90 322[^>]*\/>/, '').replace(/<ellipse cx="160" cy="334"[^>]*\/>/, '') : s; })(drawChar);
-// v279 : appelé directement par h3Chars (76) pour les habitants : pas d'ombre au sol, pas de roulis, leur propre geste
+// v280 · « 3 choses à faire dans chaque pièce, avec des animations sur ces 3 choses ; pas arroser le sol ; être précis ».
+// Chaque habitant a 3 postes, placés à côté (pas devant) du vrai meuble de la pièce. À chaque poste : un objet 3D animé
+// au bon endroit (arrosoir qui verse SUR la terre de la parcelle, cuillère DANS la marmite, pilon DANS le mortier…) et
+// un geste du corps qui va avec. Il marche d'un poste à l'autre. Coordonnées : celles des meubles de 76 et 78.
+const rcG = (x, y, z, fn) => { const g = new THREE.Group(); g.position.set(x, z, y); H3P.add(g); const P = H3P; H3P = g; try { fn && fn(); } finally { H3P = P; } return g; };
+const rcL = (a, b, f) => a + (b - a) * f, rcP = (m, x, y, z) => m.position.set(x, z, y);
+const rcBits = (n, c, r = .06) => Array.from({ length: n }, () => { const d = hSp(0, 0, 0, r, c, 1, 1, 1, { ns: 1 }); d.visible = false; return d; });
+const rcSpr = (n, ic, s = .35) => Array.from({ length: n }, () => { const d = h3Sprite(ic, 0, 0, 0, s); d.visible = false; return d; });
+const RC_ST = {
+  jardin: [
+    { nm: 'arroser la parcelle', p: [1.9, 3.95], at: [2.5, 2.3], b() {
+      const can = rcG(2.8, 3.85, 1, () => { hB(-.22, -.17, -.18, .44, .34, .38, '#5fa8d8', .1); const s2 = hCy(.32, 0, .08, .05, .5, '#5fa8d8'); s2.rotation.z = -1; hTo(-.05, 0, .25, .14, .03, '#4a90c0'); });
+      const dr = rcBits(6, '#5fb7ea', .055);
+      return { tick(on, t) { can.visible = on; const pr = Math.max(0, Math.sin(t * 2)); can.rotation.z = -.15 - pr * .7;
+        dr.forEach((d, j) => { const v = (t * 1.3 + j / 6) % 1; d.visible = on && pr > .35; rcP(d, 3.3 + Math.sin(j) * .08, rcL(3.75, 3.1, v), rcL(.95, .56, v * v)); }); },
+        body(t) { const pr = Math.max(0, Math.sin(t * 2)); return { sy: 1 - .05 * pr, dy: -.06 * pr, oy: -.15 * pr }; } };
+    } },
+    { nm: 'récolter', p: [5.5, 3.95], at: [5.5, 2.3], b() {
+      hCy(6.7, 4.4, 0, .38, .38, '#d9a86a', { rt: .48, tex: 'wood' }); hTo(6.7, 4.4, .38, .45, .04, '#b98a5e');
+      const [vg] = rcBits(1, '#e0533d', .13); const C = ['#e0533d', '#f2a040', '#7fbf6a', '#c9a0dc'];
+      return { tick(on, t) { const v = (t / 2) % 1; vg.visible = on && v > .35 && v < .85; if (vg.visible) { const f = (v - .35) / .5; rcP(vg, rcL(5.3, 6.7, f), rcL(3.05, 4.4, f), .6 + Math.sin(f * Math.PI) * 1.2); vg.material.color.set(C[Math.floor(t / 2) % 4]); } },
+        body(t) { const v = (t / 2) % 1, c = v < .35 ? Math.sin(v / .35 * Math.PI / 2) : v < .5 ? 1 - (v - .35) / .15 : 0; return { sy: 1 - .12 * c, dy: -.12 * c + (v > .35 && v < .5 ? .12 : 0), oy: -.2 * c }; } };
+    } },
+    { nm: 'cueillir les pommes', p: [2.7, 9.5], at: [1.3, 10.4], b() {
+      const [ap] = rcBits(1, '#e0533d', .11);
+      return { tick(on, t) { const v = (t / 2.4) % 1; ap.visible = on && v < .8; if (!ap.visible) return;
+        if (v < .3) rcP(ap, 1.9 + Math.sin(t * 30) * .03, 9.95, 2.45); else if (v < .55) { const f = (v - .3) / .25; rcP(ap, rcL(1.9, 2.4, f), rcL(9.95, 9.7, f), rcL(2.45, 1.4, f * f)); } else rcP(ap, 2.4, 9.7, 1.4 - (v - .55) * .4); },
+        body(t) { const v = (t / 2.4) % 1, hop = v > .1 && v < .3 ? Math.sin((v - .1) / .2 * Math.PI) : 0, cat = v > .55 && v < .65 ? 1 : 0; return { dy: hop * .45 - cat * .06, sy: 1 - cat * .07, ox: -.1 * hop }; } };
+    } },
+  ],
+  cuisine: [
+    { nm: 'remuer la marmite', p: [5.6, 1.8], at: [4.4, .6], b() {
+      const sp = rcG(4.4, .6, 1.9, () => { const c = hCy(0, 0, 0, .04, 1, '#b98a5e'); c.rotation.z = .35; hSp(-.1, 0, -.1, .1, '#b98a5e', 1, .4, 1); });
+      const pf = rcBits(4, '#ffffff', .13);
+      return { tick(on, t) { const a = on ? t * 4 : 0; rcP(sp, 4.4 + Math.cos(a) * .2, .6 + Math.sin(a) * .2, 1.95); sp.rotation.y = -a;
+        pf.forEach((d, j) => { const v = (t * .7 + j / 4) % 1; d.visible = on; rcP(d, 4.4 + Math.sin(j * 2) * .15, .6, 2.1 + v * 1.3); d.scale.setScalar(1 + v * 1.5); d.material.opacity = .75 * (1 - v); d.material.transparent = true; }); },
+        body(t) { const c = Math.sin(t * 4); return { dy: Math.abs(c) * .07, ox: -.12 * (c > 0 ? c : 0) }; } };
+    } },
+    { nm: 'couper les légumes', p: [3.9, 1.9], at: [2.7, .6], b() {
+      const kn = rcG(2.95, .6, 1.5, () => { hB(-.03, -.25, 0, .04, .5, .14, '#c9cfd4', .01, { metal: .7, rough: .3 }); hB(-.04, .25, 0, .08, .25, .1, '#7a5236', .02); });
+      const pc = rcBits(4, '#f2913d', .07);
+      return { tick(on, t) { const c = on ? Math.abs(Math.sin(t * 9)) : .3; kn.position.y = 1.5 + c * .25; kn.position.x = 2.95 - ((t * .6) % 1) * .5 * (on ? 1 : 0);
+        pc.forEach((d, j) => { const v = (t * 1.5 + j / 4) % 1; d.visible = on; rcP(d, 2.5 - j * .12, .55 + Math.sin(v * Math.PI) * .05, 1.52 + Math.sin(v * Math.PI) * .25); }); },
+        body(t) { const c = Math.abs(Math.sin(t * 9)); return { dy: -c * .04, sy: 1 - c * .03 }; } };
+    } },
+    { nm: 'goûter un fruit', p: [2.1, 1.9], at: [.9, .55], b() {
+      const [fr] = rcBits(1, '#f2c14e', .13), [hz] = rcSpr(1, 'heart', .4);
+      return { tick(on, t) { const v = (t / 3) % 1; fr.visible = on && v < .75; hz.visible = on && v > .7;
+        if (v < .4) { const f = v / .4; rcP(fr, rcL(.9, 1.8, f), rcL(.55, 1.6, f), 1.7 + Math.sin(f * Math.PI) * .7); fr.scale.setScalar(1); }
+        else { rcP(fr, 1.8, 1.6, 1.9); fr.scale.setScalar(Math.max(.01, 1 - (v - .4) / .35)); }
+        if (hz.visible) { const f = (v - .7) / .3; rcP(hz, 2.1, 2.2, 3.4 + f * .8); hz.material.opacity = 1 - f; } },
+        body(t) { const v = (t / 3) % 1, ch = v > .4 && v < .75 ? Math.abs(Math.sin(t * 14)) : 0, joy = v > .75 ? Math.sin((v - .75) / .25 * Math.PI) : 0; return { sy: 1 - ch * .04, dy: joy * .3 }; } };
+    } },
+  ],
+  herbo: [
+    { nm: 'remuer le chaudron', p: [6.5, 4.6], at: [5.2, 4], b() {
+      const sp = rcG(5.2, 4, 1.4, () => { const c = hCy(0, 0, .3, .05, 1.3, '#8a5a3c'); c.rotation.z = .3; });
+      const bb = rcBits(5, '#a9f0a0', .1);
+      return { tick(on, t) { const a = on ? t * 3 : 0; rcP(sp, 5.2 + Math.cos(a) * .3, 4 + Math.sin(a) * .3, 1.4); sp.rotation.y = -a;
+        bb.forEach((d, j) => { const v = (t * 1.1 + j / 5) % 1; d.visible = on; rcP(d, 5.2 + Math.cos(j * 1.3) * .35, 4 + Math.sin(j * 1.3) * .35, 1.45 + v * 1.1); d.scale.setScalar(1 + v); }); },
+        body(t) { const c = Math.sin(t * 3); return { ox: -.15 * Math.max(0, c), dy: Math.abs(c) * .05 }; } };
+    } },
+    { nm: 'piler au mortier', p: [2.2, 1.5], at: [1, .4], b() {
+      const pe = rcG(1, .4, 1.1, () => { hCy(0, 0, 0, .06, .55, '#9a8a7a'); hSp(0, 0, 0, .09, '#9a8a7a'); });
+      const pw = rcBits(5, '#9fd08a', .05);
+      return { tick(on, t) { const v = on ? Math.pow(Math.abs(Math.sin(t * 4)), .5) : .2; pe.position.y = 1.1 + v * .5;
+        const hit = on && Math.abs(Math.sin(t * 4)) < .25; pw.forEach((d, j) => { d.visible = hit; rcP(d, 1 + Math.cos(j * 1.25) * .3, .4 + Math.sin(j * 1.25) * .2, 1.25 + Math.random() * .15); }); },
+        body(t) { const p = Math.pow(Math.abs(Math.cos(t * 4)), 6); return { sy: 1 - .09 * p, sx: 1 + .04 * p, dy: -.12 * p }; } };
+    } },
+    { nm: 'cueillir les herbes', p: [8.7, 2.1], at: [7.5, .8], b() {
+      const lv = rcBits(3, '#7fbf6a', .09); lv.forEach(d => d.scale.set(1.4, .5, 1));
+      return { tick(on, t) { lv.forEach((d, j) => { const v = (t * .5 + j / 3) % 1; d.visible = on; rcP(d, rcL(7.5, 8.4, v), rcL(.8, 1.9, v), 1.6 + Math.sin(v * Math.PI) * .6); d.rotation.y = t * 3 + j; }); },
+        body(t) { const r = Math.max(0, Math.sin(t * 1.5)); return { dy: .2 * r, ox: -.25 * r, oy: -.2 * r }; } };
+    } },
+  ],
+  couture: [
+    { nm: 'coudre à la machine', p: [4.7, 3.4], at: [2.4, 2.1], b() {
+      const tx = hB(0, 0, 0, .9, .5, .02, '#e5587f', .01, { ns: 1 }); const [sk] = rcSpr(1, 'spark', .3);
+      return { tick(on, t) { const v = (t * .25) % 1; rcP(tx, on ? rcL(1.75, 2.75, v) : 2, 1.9, .97); sk.visible = on && Math.sin(t * 9) > .8; rcP(sk, 2.4, 2.1, 1.3); },
+        body(t) { const n = Math.abs(Math.sin(t * 9)); return { dy: -n * .06, ox: -.15, sy: 1 - n * .03 }; } };
+    } },
+    { nm: 'ajuster la veste', p: [6.4, 4.9], at: [5.2, 4.2], b() {
+      const pins = rcBits(5, '#f2c14e', .05); const PP = [[-.3, .2, 1.5], [.1, .4, 1.85], [.35, .2, 1.6], [-.15, .4, 2], [.3, .3, 1.35]];
+      return { tick(on, t) { const n = on ? Math.floor((t / .9) % 6) : 0; pins.forEach((d, j) => { d.visible = on && j < n; rcP(d, 5.2 + PP[j][0], 4.2 + PP[j][1], PP[j][2]); }); },
+        body(t) { const v = (t / .9) % 1, r = Math.sin(v * Math.PI); return { ox: -.3 * r, dy: (Math.floor(t / .9) % 2 ? .25 : -.05) * r }; } };
+    } },
+    { nm: 'choisir un tissu', p: [7.2, 1.8], at: [8, .4], b() {
+      const rl = rcG(8.1, .35, 1.6, () => { const c = hCy(0, 0, 0, .13, .65, '#7fc38a'); c.rotation.z = Math.PI / 2; });
+      return { tick(on, t) { const v = (t / 3) % 1, o = on ? Math.sin(v * Math.PI) : 0; rl.position.z = .35 + o * .9; rl.rotation.x = o * 6; },
+        body(t) { const v = (t / 3) % 1, o = Math.sin(v * Math.PI); return { ox: .2 * o, oy: -.25 * o + .2 * o * o, dy: v > .45 && v < .55 ? .2 : 0 }; } };
+    } },
+  ],
+  forge: [
+    { nm: 'marteler', p: [5.9, 4.9], at: [4.45, 4.25], b() {
+      const hm = rcG(4.7, 4.25, 1.15, () => { hCy(0, 0, 0, .045, .65, '#b98a5e'); hB(-.16, -.08, .6, .32, .16, .16, '#8a8f95', .04); });
+      const sk = rcSpr(3, 'spark', .3);
+      return { tick(on, t) { hm.rotation.z = on ? -.3 - Math.abs(Math.sin(t * 5)) * .9 : -.3; const hit = on && Math.abs(Math.sin(t * 5)) < .2; sk.forEach((d, j) => { d.visible = hit; rcP(d, 4.3 + j * .2, 4.25, 1.3 + j * .1); }); },
+        body(t) { const p = Math.abs(Math.sin(t * 5)); return { dy: p * .12, ox: -.15 * (1 - p) }; } };
+    } },
+    { nm: 'souffler sur les braises', p: [4.9, 1.7], at: [3.75, .65], b() {
+      const sk = rcSpr(3, 'spark', .25);
+      return { tick(on, t) { sk.forEach((d, j) => { const v = (t * .8 + j / 3) % 1; d.visible = on; rcP(d, 1.4 + j * .5, 1.2, 1.4 + v * 1.4); d.material.opacity = 1 - v; }); },
+        body(t) { const p = Math.abs(Math.sin(t * 2.5)); return { sy: 1 - .1 * p, dy: -.12 * p }; } };
+    } },
+    { nm: 'tremper la lame', p: [2.6, 6.3], at: [1.4, 5.6], b() {
+      const pf = rcBits(3, '#ffffff', .15);
+      return { tick(on, t) { pf.forEach((d, j) => { const v = (t * .6 + j / 3) % 1; d.visible = on; rcP(d, 1.4 + Math.sin(j) * .2, 5.6, .9 + v * 1.4); d.scale.setScalar(1 + v); d.material.transparent = true; d.material.opacity = .7 * (1 - v); }); },
+        body(t) { const d = Math.max(0, Math.sin(t * 1.6)); return { dy: -.1 * d, ox: -.25 * d, oy: -.15 * d }; } };
+    } },
+  ],
+  nurserie: [
+    { nm: 'couver les œufs', p: [4.6, 4.75, .32], at: [4.6, 4.6], b() {
+      const hz = rcSpr(2, 'heart', .35);
+      return { tick(on, t) { hz.forEach((d, j) => { const v = (t * .35 + j / 2) % 1; d.visible = on; rcP(d, 4.3 + j * .6, 4.6, 3.3 + v * 1.1); d.material.opacity = 1 - v; }); },
+        body(t) { const b = Math.sin(t * 1.6); return { sy: 1 + b * .035, sx: 1 - b * .02 }; } };
+    } },
+    { nm: 'border le berceau', p: [3.1, 2.6], at: [1.2, 2.3], b() {
+      const zz = rcSpr(3, 'z', .35);
+      return { tick(on, t) { zz.forEach((d, j) => { const v = (t * .4 + j / 3) % 1; d.visible = on; rcP(d, 1.2 + Math.sin(v * 6 + j) * .15, 2.3, 1.1 + v * 1.6); d.material.opacity = v < .2 ? v * 5 : 1 - (v - .2) / .8; }); },
+        body(t) { const r = Math.max(0, Math.sin(t * 1.2)); return { ox: -.3 * r, dy: -.08 * r, sy: 1 - .04 * r }; } };
+    } },
+    { nm: 'empiler les cubes', p: [5.3, 6.2], at: [6.5, 6.8], b() {
+      const cb = hB(-.25, -.25, -.25, .5, .5, .5, '#9fd08a', .08); cb.visible = false;
+      return { tick(on, t) { const v = (t / 3) % 1; cb.visible = on; if (!on) return; if (v < .5) { const f = v / .5; cb.position.set(rcL(5.8, 6.75, f), 1.2 + Math.sin(f * Math.PI) * .7, rcL(6.4, 7.0, f)); cb.rotation.y = f * 3; } else { cb.position.set(6.75, 1.25, 7.0); cb.rotation.y = 0; } },
+        body(t) { const v = (t / 3) % 1, j = v > .5 && v < .7 ? Math.sin((v - .5) / .2 * Math.PI) : 0, th = v < .15 ? 1 : 0; return { dy: j * .4, sy: 1 - th * .06 }; } };
+    } },
+  ],
+  observ: [
+    { nm: 'regarder dans la lunette', p: [3.3, 5.5], at: [3.9, 4.6], b() {
+      const sk = rcSpr(3, 'spark', .35);
+      return { tick(on, t) { sk.forEach((d, j) => { const v = (t * .5 + j / 3) % 1; d.visible = on && v < .5; rcP(d, 4.4 + j * .5, .05, 3.2 + j * .35); d.scale.setScalar(.35 * Math.sin(v * 2 * Math.PI)); }); },
+        body(t) { const up = Math.min(1, Math.max(0, Math.sin(t * .9) * 2)); return { dy: .22 * up, sy: 1 + .04 * up, ox: .1 * up }; } };
+    } },
+    { nm: 'guetter les étoiles filantes', p: [6.4, 1.6], at: [5, .05], b() {
+      const [st] = rcSpr(1, 'spark', .4);
+      return { tick(on, t) { const v = (t / 3) % 1; st.visible = on && v < .35; if (st.visible) { const f = v / .35; rcP(st, rcL(4, 6, f), .08, rcL(4.4, 3, f)); } },
+        body(t) { const v = (t / 3) % 1, h = v > .35 && v < .6 ? Math.sin((v - .35) / .25 * Math.PI) : 0; return { dy: h * .5, sy: 1 + h * .05, oy: -.1 }; } };
+    } },
+    { nm: 'noter dans son carnet', p: [3.3, 7.1], at: [2.2, 6.6], b() {
+      hCy(2.2, 6.6, 0, .45, .8, '#b98a5e', { rt: .3 }); hB(1.85, 6.35, .8, .35, .5, .05, '#fffaf0', .01); hB(2.2, 6.35, .8, .35, .5, .05, '#fffaf0', .01);
+      const pen = rcG(2.3, 6.6, .95, () => { const c = hCy(0, 0, .15, .025, .35, '#5a4fc4'); c.rotation.z = -.5; }); const [sk] = rcSpr(1, 'spark', .3);
+      return { tick(on, t) { pen.position.x = 2.1 + (on ? Math.sin(t * 7) * .12 : 0); pen.position.z = 6.55 + (on ? (t * .3) % .3 : 0); const v = (t * .5) % 1; sk.visible = on; rcP(sk, 2.2, 6.6, 1.1 + v); sk.material.opacity = 1 - v; },
+        body(t) { const n = Math.abs(Math.sin(t * 7)); return { dy: -n * .04, ox: -.15 }; } };
+    } },
+  ],
+};
+// appelé par h3Chars (76) pour les habitants
 function h3NpcMove(R, l, G, sp, SW, SH, fxg) {
-  const A = HM_ACT[R.id] || {}, PL = (typeof A.p === 'function' ? A.p(l) : A.p || []).map(q => [q[0], q[1], q[2] || 0]);
-  const spots = PL.length ? PL : [[G.position.x, G.position.z, 0]], mv = RC_MOVE[R.id] || 'stir', mat = sp.material;
-  const y0 = SH / 2 - .06, WORK = 7, WALK = 1.6, CYC = WORK + WALK;
+  const ST = (RC_ST[R.id] || []).map(s => Object.assign({}, s, rcx$(() => s.b(l), null) || { tick() {}, body() { return {}; } }));
+  fxg.visible = false; if (!ST.length) return;
+  const mat = sp.material, y0 = SH / 2 - .06, WORK = 6, WALK = 1.8, CYC = WORK + WALK, n = ST.length;
+  const pos = s => [s.p[0], s.p[1], s.p[2] || 0];
   h3Anim(t => {
-    const n = spots.length, k = Math.floor(t / CYC) % n, f = t % CYC;
-    const a = spots[k], b = spots[(k + 1) % n], walking = n > 1 && f > WORK;
-    let x = a[0], z = a[1], h = a[2] || 0;
-    if (walking) { const w = (f - WORK) / WALK, e = w * w * (3 - 2 * w); x = a[0] + (b[0] - a[0]) * e; z = a[1] + (b[1] - a[1]) * e; h = 0; }
-    G.position.set(x, h, z);
-    mat.rotation = 0; sp.scale.set(SW, SH, 1); sp.position.y = y0;
-    if (walking) { const d = Math.sign((b[0] - a[0]) - (b[1] - a[1])) || 1; sp.scale.x = SW * (d < 0 ? -1 : 1); sp.position.y = y0 + Math.abs(Math.sin(t * 10)) * .16; }
-    else if (mv === 'water') { const p = Math.max(0, Math.sin(t * 1.8)); sp.scale.y = SH * (1 - .05 * p); sp.position.y = y0 - SH * .025 * p; }
-    else if (mv === 'stir') { sp.position.y = y0 + Math.abs(Math.sin(t * 6)) * .08; }
-    else if (mv === 'pound') { const p = Math.pow(Math.abs(Math.sin(t * 4)), 6); sp.scale.y = SH * (1 - .08 * p); sp.scale.x = SW * (1 + .04 * p); sp.position.y = y0 - SH * .04 * p; }
-    else if (mv === 'sew') { const p = Math.sin(t * 8) > .6 ? 1 : 0; sp.position.y = y0 - .04 * p; }
-    else if (mv === 'brood') { sp.scale.y = SH * (1 + Math.sin(t * 1.6) * .03); sp.scale.x = SW * (1 - Math.sin(t * 1.6) * .015); }
-    else if (mv === 'watch') { const ph = t % 5, hop = ph < .5 ? Math.sin(ph / .5 * Math.PI) : 0; sp.position.y = y0 + hop * .4; }
-    fxg.visible = !walking;
+    const k = Math.floor(t / CYC) % n, f = t % CYC, a = ST[k], b = ST[(k + 1) % n], walking = n > 1 && f > WORK;
+    const A = pos(a), B = pos(b); let x = A[0], z = A[1], h = A[2];
+    mat.rotation = 0; sp.position.y = y0; sp.scale.set(SW, SH, 1);
+    ST.forEach((s, j) => rcx$(() => s.tick(!walking && j === k, f)));
+    if (walking) {
+      const w = (f - WORK) / WALK, e = w * w * (3 - 2 * w); x = rcL(A[0], B[0], e); z = rcL(A[1], B[1], e); h = rcL(A[2], B[2], e);
+      sp.scale.x = SW * (B[0] < A[0] ? -1 : 1); sp.position.y = y0 + Math.abs(Math.sin(t * 9)) * .18;
+      G.position.set(x, h, z); return;
+    }
+    const m = rcx$(() => a.body(f), null) || {}, dir = a.at[0] < A[0] ? -1 : 1;
+    sp.scale.set(SW * (m.sx || 1) * dir, SH * (m.sy || 1), 1);
+    sp.position.y = y0 - SH * (1 - (m.sy || 1)) / 2 + (m.dy || 0);
+    G.position.set(x + Math.abs(m.ox || 0) * dir, h, z + (m.oy || 0)); // ox : se pencher vers le meuble
   });
 }
 
