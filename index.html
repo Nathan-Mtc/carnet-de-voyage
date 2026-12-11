@@ -49712,7 +49712,7 @@ ldFiltBtn = (orig => function () { const r = orig.apply(this, arguments); rcx$((
 @keyframes rvFlash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
 @keyframes rvBan{0%{opacity:0;transform:translate(-50%,-50%) scale(1.25);letter-spacing:.5em}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
 body.rc-def .maplibregl-marker:not(.ld-mk){opacity:.35!important;filter:grayscale(.6)}
-body.rc-def .ld-mk{animation:rvPop .5s .25s cubic-bezier(.3,1.6,.5,1) both}
+body.rc-def .ld-mk>*{animation:rvPop .5s .25s cubic-bezier(.3,1.6,.5,1) both} /* pas sur .ld-mk : la carte place les marqueurs avec transform */
 @keyframes rvPop{from{transform:scale(0)}to{transform:none}}`;
   document.head.appendChild(st);
 }
